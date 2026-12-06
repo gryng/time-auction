@@ -1,12 +1,34 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 
 export interface SpeakOptions {
-  lang?: 'ja-JP' | 'en-US';
+  lang?: 'en-US' | 'ja-JP';
   interrupt?: boolean;
   rate?: number;
   pitch?: number;
   maxWaitMs?: number;
 }
+
+const EN_MALE_KEYWORDS = [
+  'daniel',
+  'arthur',
+  'oliver',
+  'aaron',
+  'alex',
+  'fred',
+  'gordon',
+  'ralph',
+  'google uk english male',
+  'david',
+  'george',
+  'mark',
+  'ryan',
+  'guy',
+  'christopher',
+  'eric',
+  'andrew',
+  'brian',
+  'male',
+];
 
 const JA_MALE_KEYWORDS = [
   'otoya',
@@ -20,24 +42,34 @@ const JA_MALE_KEYWORDS = [
   '男',
 ];
 
-const EN_MALE_KEYWORDS = [
-  'daniel',
-  'arthur',
-  'oliver',
-  'aaron',
-  'alex',
-  'google uk english male',
-  'david',
-  'george',
-  'ryan',
-  'guy',
-  'christopher',
-  'male',
+// Exclude clearly female default voice names when hunting for a male voice
+const FEMALE_KEYWORDS = [
+  'samantha',
+  'victoria',
+  'karen',
+  'moira',
+  'tessa',
+  'fiona',
+  'veena',
+  'zira',
+  'hazel',
+  'susan',
+  'aria',
+  'jenny',
+  'female',
+  'kyoko',
+  'o-ren',
+  'haruka',
+  'ayumi',
+  'sayaka',
+  'nanami',
+  'female',
+  '女',
 ];
 
-function pickVoice(
+function pickMaleVoice(
   voices: SpeechSynthesisVoice[],
-  langPrefix: 'ja' | 'en',
+  langPrefix: 'en' | 'ja',
   maleKeywords: string[]
 ): { voice: SpeechSynthesisVoice | null; isKnownMale: boolean } {
   const matching = voices.filter((v) => v.lang.toLowerCase().startsWith(langPrefix));
@@ -47,6 +79,13 @@ function pickVoice(
     const found = matching.find((v) => v.name.toLowerCase().includes(kw));
     if (found) return { voice: found, isKnownMale: true };
   }
+
+  // Next best: any voice that doesn't match known female names
+  const nonFemale = matching.find(
+    (v) => !FEMALE_KEYWORDS.some((f) => v.name.toLowerCase().includes(f))
+  );
+  if (nonFemale) return { voice: nonFemale, isKnownMale: false };
+
   return { voice: matching[0], isKnownMale: false };
 }
 
@@ -70,11 +109,14 @@ export function useVoiceGM(defaultEnabled: boolean) {
     typeof SpeechSynthesisUtterance !== 'undefined';
 
   const [enabled, setEnabled] = useState(defaultEnabled);
-  const jaVoiceRef = useRef<{ voice: SpeechSynthesisVoice | null; isKnownMale: boolean }>({
+  const [enVoices, setEnVoices] = useState<SpeechSynthesisVoice[]>([]);
+  const [selectedEnVoiceURI, setSelectedEnVoiceURI] = useState<string>('');
+
+  const enVoiceRef = useRef<{ voice: SpeechSynthesisVoice | null; isKnownMale: boolean }>({
     voice: null,
     isKnownMale: false,
   });
-  const enVoiceRef = useRef<{ voice: SpeechSynthesisVoice | null; isKnownMale: boolean }>({
+  const jaVoiceRef = useRef<{ voice: SpeechSynthesisVoice | null; isKnownMale: boolean }>({
     voice: null,
     isKnownMale: false,
   });
@@ -86,8 +128,16 @@ export function useVoiceGM(defaultEnabled: boolean) {
 
     const loadVoices = () => {
       const voices = window.speechSynthesis.getVoices();
-      jaVoiceRef.current = pickVoice(voices, 'ja', JA_MALE_KEYWORDS);
-      enVoiceRef.current = pickVoice(voices, 'en', EN_MALE_KEYWORDS);
+      const englishList = voices.filter((v) => v.lang.toLowerCase().startsWith('en'));
+      setEnVoices(englishList);
+
+      const bestEn = pickMaleVoice(voices, 'en', EN_MALE_KEYWORDS);
+      enVoiceRef.current = bestEn;
+      jaVoiceRef.current = pickMaleVoice(voices, 'ja', JA_MALE_KEYWORDS);
+
+      if (bestEn.voice) {
+        setSelectedEnVoiceURI((prev) => prev || bestEn.voice!.voiceURI);
+      }
     };
 
     loadVoices();
@@ -96,6 +146,16 @@ export function useVoiceGM(defaultEnabled: boolean) {
       window.speechSynthesis.removeEventListener?.('voiceschanged', loadVoices);
     };
   }, [supported]);
+
+  // Update active English voice if user manually selects one in MENU
+  useEffect(() => {
+    if (!selectedEnVoiceURI || enVoices.length === 0) return;
+    const found = enVoices.find((v) => v.voiceURI === selectedEnVoiceURI);
+    if (found) {
+      const isKnownMale = EN_MALE_KEYWORDS.some((kw) => found.name.toLowerCase().includes(kw));
+      enVoiceRef.current = { voice: found, isKnownMale };
+    }
+  }, [selectedEnVoiceURI, enVoices]);
 
   // Unlock iOS Safari / mobile speechSynthesis on first user interaction
   useEffect(() => {
@@ -127,10 +187,10 @@ export function useVoiceGM(defaultEnabled: boolean) {
       if (!supported || !enabledRef.current || !text.trim()) {
         return Promise.resolve();
       }
-      const { lang = 'ja-JP', interrupt = true, rate = 0.96, maxWaitMs = 5000 } = options;
-      const picked = lang === 'en-US' ? enVoiceRef.current : jaVoiceRef.current;
-      // If the OS only has a default/female voice, lower pitch further for a deeper GM tone
-      const defaultPitch = picked.isKnownMale ? 0.86 : 0.7;
+      const { lang = 'en-US', interrupt = true, rate = 0.94, maxWaitMs = 5000 } = options;
+      const picked = lang === 'ja-JP' ? jaVoiceRef.current : enVoiceRef.current;
+      // Known male voices sound authoritative around 0.82; fallback voices get pitched deep (0.6)
+      const defaultPitch = picked.isKnownMale ? 0.82 : 0.6;
       const pitch = options.pitch ?? defaultPitch;
 
       return new Promise((resolve) => {
@@ -178,6 +238,9 @@ export function useVoiceGM(defaultEnabled: boolean) {
     supported,
     enabled,
     setEnabled,
+    enVoices,
+    selectedEnVoiceURI,
+    setSelectedEnVoiceURI,
     speak,
     stop,
   };

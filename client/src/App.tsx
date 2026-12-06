@@ -64,25 +64,18 @@ export const App: React.FC = () => {
 
     if (st.phase === 'READY') {
       if (st.currentRound === 1) {
-        voiceGM.speak('タイムオークションを開始します。第1ラウンド、スタンバイしてください。');
+        voiceGM.speak('Welcome to Time Auction. Round one. Stand by.', { maxWaitMs: 4500 });
       } else if (st.currentRound === st.config.totalRounds) {
-        voiceGM.speak(`最終ラウンド、第${st.currentRound}ラウンドを開始します。スタンバイしてください。`);
+        voiceGM.speak(`Final round. Round ${st.currentRound}. Stand by.`, { maxWaitMs: 4000 });
       } else {
-        voiceGM.speak(`第${st.currentRound}ラウンドを開始します。スタンバイしてください。`);
+        voiceGM.speak(`Round ${st.currentRound}. Stand by.`, { maxWaitMs: 3200 });
       }
     } else if (st.phase === 'BIDDING') {
-      voiceGM.speak('オークション、スタート。', { rate: 1.02 });
+      voiceGM.speak('Auction, start.', { rate: 1.0, maxWaitMs: 2200 });
     } else if (st.phase === 'GAME_OVER' && st.finalStandings) {
-      const winners = st.finalStandings.filter((s) => s.isWinner).map((s) => `${s.playerName}さん`);
-      const eliminated = st.finalStandings.filter((s) => s.isEliminated).map((s) => `${s.playerName}さん`);
-      let line = '全ラウンド終了。';
-      if (winners.length > 0) {
-        line += `優勝は、${winners.join('、')}です。おめでとうございます。`;
-      }
-      if (eliminated.length > 0) {
-        line += `そして、脱落者は、${eliminated.join('、')}です。`;
-      }
-      voiceGM.speak(line);
+      voiceGM.speak('Game over. All rounds are complete. Behold the final results.', {
+        maxWaitMs: 5000,
+      });
     }
   }, [game.roomState?.roomCode, game.roomState?.phase, game.roomState?.currentRound, voiceGM.speak]);
 
@@ -241,16 +234,36 @@ export const App: React.FC = () => {
                     </span>
                   </label>
                   {voiceGM.enabled && (
-                    <button
-                      type="button"
-                      id="btn-test-voice-gm"
-                      className="btn btn-secondary btn-sm btn-full"
-                      onClick={() =>
-                        voiceGM.speak('タイムオークションを開始します。スタンバイしてください。')
-                      }
-                    >
-                      GM音声をテスト再生
-                    </button>
+                    <>
+                      {voiceGM.enVoices.length > 0 && (
+                        <label className="field" style={{ gap: 4 }}>
+                          <span className="field-hint">GMボイス選択</span>
+                          <select
+                            id="select-voice-gm"
+                            className="select-input"
+                            style={{ padding: '8px 10px', fontSize: '0.78rem' }}
+                            value={voiceGM.selectedEnVoiceURI}
+                            onChange={(e) => voiceGM.setSelectedEnVoiceURI(e.target.value)}
+                          >
+                            {voiceGM.enVoices.map((v) => (
+                              <option key={v.voiceURI} value={v.voiceURI}>
+                                {v.name} ({v.lang})
+                              </option>
+                            ))}
+                          </select>
+                        </label>
+                      )}
+                      <button
+                        type="button"
+                        id="btn-test-voice-gm"
+                        className="btn btn-secondary btn-sm btn-full"
+                        onClick={() =>
+                          voiceGM.speak('Welcome to Time Auction. Five, four, three, two, one. Finish.')
+                        }
+                      >
+                        GM音声をテスト再生
+                      </button>
+                    </>
                   )}
                 </>
               )}

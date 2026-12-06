@@ -119,10 +119,12 @@ export const RoundResultReveal: React.FC<RoundResultRevealProps> = ({
       onPlaySound('reveal_suspense');
 
       const announceLine =
-        result.outcome === 'WINNER' ? '落札者が決まりました。' : 'オークション終了。';
+        result.outcome === 'WINNER'
+          ? 'Finish. We have a winner.'
+          : 'Finish. Auction closed.';
       await Promise.all([
-        waitMs(1400),
-        Promise.resolve(onSpeak?.(announceLine, { maxWaitMs: 3500 })),
+        waitMs(1450),
+        Promise.resolve(onSpeak?.(announceLine, { lang: 'en-US', maxWaitMs: 3200 })),
       ]);
       if (cancelled) return;
 
@@ -133,27 +135,70 @@ export const RoundResultReveal: React.FC<RoundResultRevealProps> = ({
         navigator.vibrate?.([35, 50, 90]);
       }
 
-      const winnerLine =
-        result.outcome === 'WINNER'
-          ? `ウィナー、${result.winnerName}さん。バッジを獲得しました。`
-          : result.outcome === 'TIE'
-            ? '同点のため、流札となりました。'
-            : '入札者がいないため、流札となりました。';
+      const speakWinnerSequence = async () => {
+        if (result.outcome === 'WINNER' && result.winnerName) {
+          const isAsciiName = /^[\x20-\x7E]+$/.test(result.winnerName);
+          if (isAsciiName) {
+            await Promise.resolve(
+              onSpeak?.(
+                `The winner of round ${result.round} is, ${result.winnerName}. One victory badge awarded.`,
+                { lang: 'en-US', maxWaitMs: 4800 }
+              )
+            );
+          } else {
+            // Speak English intro + Japanese name in deepest male voice + English outro
+            await Promise.resolve(
+              onSpeak?.(`The winner of round ${result.round} is.`, {
+                lang: 'en-US',
+                maxWaitMs: 2600,
+              })
+            );
+            if (cancelled) return;
+            await Promise.resolve(
+              onSpeak?.(result.winnerName, {
+                lang: 'ja-JP',
+                interrupt: false,
+                pitch: 0.62,
+                maxWaitMs: 2200,
+              })
+            );
+            if (cancelled) return;
+            await Promise.resolve(
+              onSpeak?.('One victory badge awarded.', {
+                lang: 'en-US',
+                interrupt: false,
+                maxWaitMs: 2600,
+              })
+            );
+          }
+        } else if (result.outcome === 'TIE') {
+          await Promise.resolve(
+            onSpeak?.('A tie. No victory badge awarded.', { lang: 'en-US', maxWaitMs: 3200 })
+          );
+        } else {
+          await Promise.resolve(
+            onSpeak?.('No bids. This round ends without a winner.', {
+              lang: 'en-US',
+              maxWaitMs: 3400,
+            })
+          );
+        }
+      };
 
-      const winnerSpeechPromise = Promise.resolve(onSpeak?.(winnerLine, { maxWaitMs: 4500 }));
+      const winnerSpeechPromise = speakWinnerSequence();
 
       if (result.outcome === 'WINNER') {
-        await waitMs(950);
+        await waitMs(1000);
         if (cancelled) return;
         setScoreCountedUp(true);
         onPlaySound('score_up');
       }
 
-      await Promise.all([waitMs(result.outcome === 'WINNER' ? 1600 : 1500), winnerSpeechPromise]);
+      await Promise.all([waitMs(result.outcome === 'WINNER' ? 1700 : 1500), winnerSpeechPromise]);
       if (cancelled) return;
 
       // Extra brief beat after voice finishes before sliding to standings
-      await waitMs(450);
+      await waitMs(500);
       if (cancelled) return;
 
       setScoreCountedUp(true);
@@ -183,12 +228,15 @@ export const RoundResultReveal: React.FC<RoundResultRevealProps> = ({
       className={`reveal-container ${isBoard ? 'reveal-container--board' : ''}`}
       onClick={stage !== 'STANDINGS' ? skipReveal : undefined}
     >
-      {/* STAGE 0: Suspense Announcement */}
+      {/* STAGE 0: Dramatic FINISH Announcement */}
       {stage === 'ANNOUNCING' && (
         <div className="reveal-stage reveal-fade-up">
           <span className="hero-eyebrow">ROUND {result.round}</span>
-          <div className={`reveal-announce-text ${isBoard ? 'reveal-announce-text--board' : ''}`}>
-            {result.outcome === 'WINNER' ? '落札者が決まりました' : 'オークション終了'}
+          <div className={`reveal-finish-word ${isBoard ? 'reveal-finish-word--board' : ''}`}>
+            FINISH
+          </div>
+          <div className="reveal-finish-sub">
+            {result.outcome === 'WINNER' ? 'WE HAVE A WINNER' : 'AUCTION CLOSED'}
           </div>
           <div className="reveal-sweep-track">
             <div className="reveal-sweep-bar" />
@@ -269,7 +317,7 @@ export const RoundResultReveal: React.FC<RoundResultRevealProps> = ({
 
               {result.winningBidMs !== null && (
                 <div className={`mono reveal-winning-time ${isBoard ? 'reveal-winning-time--board' : ''}`}>
-                  落札時間 {formatMs(result.winningBidMs, precision)}
+                  WINNING BID {formatMs(result.winningBidMs, precision)}
                 </div>
               )}
 
@@ -298,14 +346,14 @@ export const RoundResultReveal: React.FC<RoundResultRevealProps> = ({
                 className={`reveal-winner-name ${isBoard ? 'reveal-winner-name--board' : ''}`}
                 style={{ color: 'var(--ink-primary)' }}
               >
-                同点流札（{result.tiedCount}名同率）
+                DRAW ({result.tiedCount} TIED)
               </div>
               {result.winningBidMs !== null && (
                 <div className={`mono reveal-winning-time ${isBoard ? 'reveal-winning-time--board' : ''}`}>
                   {formatMs(result.winningBidMs, precision)}
                 </div>
               )}
-              <p className="field-hint">バッジ獲得者なし（入札時間は消費されます）</p>
+              <p className="field-hint">同点流札 — バッジ獲得者なし（入札時間は消費されます）</p>
             </>
           ) : (
             <>
@@ -314,100 +362,112 @@ export const RoundResultReveal: React.FC<RoundResultRevealProps> = ({
                 className={`reveal-winner-name ${isBoard ? 'reveal-winner-name--board' : ''}`}
                 style={{ color: 'var(--ink-secondary)' }}
               >
-                入札なし（流札）
+                NO WINNER
               </div>
-              <p className="field-hint">このラウンドのバッジ獲得者はいません</p>
+              <p className="field-hint">入札なし（流札）— バッジ獲得者なし</p>
             </>
           )}
         </div>
       )}
 
-      {/* STAGE 2: Winner Summary + Full Live Standings with Rank Movement */}
+      {/* STAGE 2: Ceremonial Gold Round Winner Pedestal + Distinct Matte Obsidian Standings Ledger */}
       {stage === 'STANDINGS' && (
         <div className="reveal-standings-wrap reveal-fade-up">
-          <div className={`reveal-summary-banner ${isBoard ? 'reveal-summary-banner--board' : ''}`}>
-            <div className="reveal-summary-left">
-              <span className="hero-eyebrow">ROUND {result.round} WINNER</span>
-              {result.outcome === 'WINNER' ? (
-                <div className={`reveal-summary-winner ${isBoard ? 'reveal-summary-winner--board' : ''}`}>
-                  {!isBoard && <span className="reveal-winner-prefix">WINNER</span>}
-                  <span>{result.winnerName}</span>
-                  <span className="tag">+1 BADGE</span>
-                </div>
-              ) : result.outcome === 'TIE' ? (
-                <div
-                  className={`reveal-summary-winner ${isBoard ? 'reveal-summary-winner--board' : ''}`}
-                  style={{ color: 'var(--ink-primary)' }}
-                >
-                  同点流札（{result.tiedCount}名同率）
-                </div>
-              ) : (
-                <div
-                  className={`reveal-summary-winner ${isBoard ? 'reveal-summary-winner--board' : ''}`}
-                  style={{ color: 'var(--ink-secondary)' }}
-                >
-                  入札なし（流札）
-                </div>
-              )}
+          {/* 1) Round Winner Pedestal — Radiant Centered Gold Card */}
+          <div
+            className={`round-winner-pedestal ${isBoard ? 'round-winner-pedestal--board' : ''} ${
+              result.outcome !== 'WINNER' ? 'round-winner-pedestal--muted' : ''
+            }`}
+          >
+            <div className="pedestal-eyebrow">
+              {result.outcome === 'WINNER'
+                ? `♛ ROUND ${result.round} WINNER`
+                : `ROUND ${result.round} RESULT`}
             </div>
-            {result.winningBidMs !== null && (
-              <div className={`mono reveal-summary-time ${isBoard ? 'reveal-summary-time--board' : ''}`}>
-                {formatMs(result.winningBidMs, precision)}
+
+            {result.outcome === 'WINNER' ? (
+              <>
+                <div className={`pedestal-name ${isBoard ? 'pedestal-name--board' : ''}`}>
+                  {result.winnerName}
+                </div>
+                <div className="pedestal-meta-row">
+                  <span className="pedestal-badge-pill">+1 VICTORY BADGE</span>
+                  {result.winningBidMs !== null && (
+                    <span className="pedestal-time-pill mono">
+                      BID {formatMs(result.winningBidMs, precision)}
+                    </span>
+                  )}
+                </div>
+              </>
+            ) : result.outcome === 'TIE' ? (
+              <div className={`pedestal-name ${isBoard ? 'pedestal-name--board' : ''}`} style={{ color: 'var(--ink-primary)' }}>
+                同点流札（{result.tiedCount}名同率）
+              </div>
+            ) : (
+              <div className={`pedestal-name ${isBoard ? 'pedestal-name--board' : ''}`} style={{ color: 'var(--ink-secondary)' }}>
+                入札なし（流札）
               </div>
             )}
           </div>
 
-          <div className="reveal-ranking-list" aria-label="現在の順位">
-            {rankedPlayers.map((row, idx) => {
-              const isMe = Boolean(personal && row.player.id === personal.playerId);
-              const moveClass =
-                row.rankDelta > 0
-                  ? 'rank-row--up'
-                  : row.rankDelta < 0
-                    ? 'rank-row--down'
-                    : '';
+          {/* 2) Clear Visual Break + Overall Standings Ledger (Cool Matte Obsidian) */}
+          <div className="standings-sheet">
+            <div className="standings-sheet-header">
+              <span className="standings-sheet-title">OVERALL STANDINGS</span>
+              <span className="standings-sheet-sub">総合順位・獲得バッジ</span>
+            </div>
 
-              return (
-                <div
-                  key={row.player.id}
-                  className={[
-                    'rank-row',
-                    row.isRoundWinner ? 'rank-row--winner' : '',
-                    isMe ? 'rank-row--me' : '',
-                    moveClass,
-                  ]
-                    .filter(Boolean)
-                    .join(' ')}
-                  style={{ animationDelay: `${idx * 55}ms` }}
-                >
-                  <span className="rank-row-pos mono">#{row.currentRank}</span>
+            <div className="standings-sheet-list" aria-label="総合順位">
+              {rankedPlayers.map((row, idx) => {
+                const isMe = Boolean(personal && row.player.id === personal.playerId);
+                const moveClass =
+                  row.rankDelta > 0
+                    ? 'ledger-row--up'
+                    : row.rankDelta < 0
+                      ? 'ledger-row--down'
+                      : '';
 
-                  <div className="rank-row-name">
-                    <span>
-                      {row.player.name}
-                      {isMe ? '（あなた）' : ''}
-                    </span>
-                    {row.isRoundWinner && <span className="rank-win-pill">WINNER +1</span>}
+                return (
+                  <div
+                    key={row.player.id}
+                    className={[
+                      'ledger-row',
+                      isMe ? 'ledger-row--me' : '',
+                      moveClass,
+                    ]
+                      .filter(Boolean)
+                      .join(' ')}
+                    style={{ animationDelay: `${idx * 55}ms` }}
+                  >
+                    <span className="ledger-pos mono">#{row.currentRank}</span>
+
+                    <div className="ledger-name">
+                      <span>
+                        {row.player.name}
+                        {isMe ? '（あなた）' : ''}
+                      </span>
+                      {row.isRoundWinner && <span className="ledger-round-dot">+1</span>}
+                    </div>
+
+                    <div className="rank-row-delta">
+                      {row.rankDelta > 0 ? (
+                        <span className="delta-pill delta-pill--up">▲ {row.rankDelta} UP</span>
+                      ) : row.rankDelta < 0 ? (
+                        <span className="delta-pill delta-pill--down">▼ {Math.abs(row.rankDelta)}</span>
+                      ) : (
+                        <span className="delta-pill delta-pill--same">—</span>
+                      )}
+                    </div>
+
+                    <div className="ledger-badges mono">
+                      <span className={row.isRoundWinner ? 'rank-badge-pop' : ''}>
+                        {row.currentBadges}
+                      </span>
+                    </div>
                   </div>
-
-                  <div className="rank-row-delta">
-                    {row.rankDelta > 0 ? (
-                      <span className="delta-pill delta-pill--up">▲ {row.rankDelta} UP</span>
-                    ) : row.rankDelta < 0 ? (
-                      <span className="delta-pill delta-pill--down">▼ {Math.abs(row.rankDelta)}</span>
-                    ) : (
-                      <span className="delta-pill delta-pill--same">—</span>
-                    )}
-                  </div>
-
-                  <div className="rank-row-badges mono">
-                    <span className={row.isRoundWinner ? 'rank-badge-pop' : ''}>
-                      {row.currentBadges}
-                    </span>
-                  </div>
-                </div>
-              );
-            })}
+                );
+              })}
+            </div>
           </div>
 
           {personal && (
