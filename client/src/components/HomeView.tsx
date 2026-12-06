@@ -9,6 +9,7 @@ interface HomeViewProps {
   onCreateRoom: (hostName: string, hostRole: 'player' | 'monitor', config: RoomConfig) => Promise<boolean>;
   onJoinRoom: (roomCode: string, playerName: string) => Promise<boolean>;
   onJoinMonitor: (roomCode: string) => Promise<boolean>;
+  onOpenBriefing: () => void;
 }
 
 export const HomeView: React.FC<HomeViewProps> = ({
@@ -18,6 +19,7 @@ export const HomeView: React.FC<HomeViewProps> = ({
   onCreateRoom,
   onJoinRoom,
   onJoinMonitor,
+  onOpenBriefing,
 }) => {
   const [tab, setTab] = useState<'join' | 'create' | 'monitor'>(initialTab);
   const [roomCode, setRoomCode] = useState(initialRoomCode);
@@ -61,6 +63,15 @@ export const HomeView: React.FC<HomeViewProps> = ({
           自分の「持ち時間」を賭けてバッジを競り落とす心理戦オークション。
           ボタンを押している間だけ時間が減り、最後まで押し続けた1名だけが落札する。
         </p>
+        <button
+          type="button"
+          id="btn-home-briefing"
+          className="btn btn-secondary btn-sm"
+          style={{ marginTop: 6 }}
+          onClick={onOpenBriefing}
+        >
+          ▶ ルール説明プレゼンを見る
+        </button>
       </section>
 
       <nav className="tab-bar" aria-label="モード選択">

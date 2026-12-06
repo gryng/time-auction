@@ -4,6 +4,7 @@ import { HomeView } from './components/HomeView';
 import { LobbyView } from './components/LobbyView';
 import { PlayerGameView } from './components/PlayerGameView';
 import { ResultsView } from './components/ResultsView';
+import { RulePresentationModal } from './components/RulePresentationModal';
 import { usePeerGame } from './hooks/usePeerGame';
 import { SoundCue, useSound } from './hooks/useSound';
 import { useVoiceGM } from './hooks/useVoiceGM';
@@ -37,6 +38,7 @@ export const App: React.FC = () => {
   const game = usePeerGame(handleSoundCue);
   const [stealthMode, setStealthMode] = useState(true);
   const [menuOpen, setMenuOpen] = useState(false);
+  const [briefingOpen, setBriefingOpen] = useState(false);
   const autoJoinedBoardRef = useRef(false);
   const lastAnnouncedKeyRef = useRef<string>('');
 
@@ -285,6 +287,17 @@ export const App: React.FC = () => {
                   </span>
                 </label>
               )}
+              <button
+                type="button"
+                id="btn-menu-briefing"
+                className="btn btn-secondary btn-sm btn-full"
+                onClick={() => {
+                  setMenuOpen(false);
+                  setBriefingOpen(true);
+                }}
+              >
+                ▶ ルール説明プレゼンを見る
+              </button>
             </div>
 
             {game.roomState && (
@@ -365,6 +378,7 @@ export const App: React.FC = () => {
           onCreateRoom={game.createRoom}
           onJoinRoom={game.joinRoom}
           onJoinMonitor={game.joinMonitor}
+          onOpenBriefing={() => setBriefingOpen(true)}
         />
       ) : game.roomState.phase === 'LOBBY' ? (
         <LobbyView
@@ -375,6 +389,7 @@ export const App: React.FC = () => {
           onUpdateConfig={game.updateConfig}
           onKickPlayer={game.kickPlayer}
           onStartGame={game.startGame}
+          onOpenBriefing={() => setBriefingOpen(true)}
         />
       ) : game.roomState.phase === 'GAME_OVER' ? (
         <ResultsView
@@ -407,6 +422,12 @@ export const App: React.FC = () => {
           onSpeak={voiceGM.speak}
         />
       )}
+
+      <RulePresentationModal
+        open={briefingOpen}
+        onClose={() => setBriefingOpen(false)}
+        config={game.roomState?.config}
+      />
     </div>
   );
 };

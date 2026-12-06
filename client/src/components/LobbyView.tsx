@@ -12,6 +12,7 @@ interface LobbyViewProps {
   onUpdateConfig: (config: RoomConfig) => void;
   onKickPlayer: (targetPlayerId: string) => void;
   onStartGame: () => void;
+  onOpenBriefing: () => void;
 }
 
 export const LobbyView: React.FC<LobbyViewProps> = ({
@@ -22,6 +23,7 @@ export const LobbyView: React.FC<LobbyViewProps> = ({
   onUpdateConfig,
   onKickPlayer,
   onStartGame,
+  onOpenBriefing,
 }) => {
   const [qrDataUrl, setQrDataUrl] = useState<string>('');
   const [copied, setCopied] = useState(false);
@@ -69,6 +71,9 @@ export const LobbyView: React.FC<LobbyViewProps> = ({
         <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', justifyContent: 'center' }}>
           <button type="button" id="btn-copy-invite" className="btn btn-secondary btn-sm" onClick={copyJoinUrl}>
             {copied ? 'コピーしました' : '参加URLをコピー'}
+          </button>
+          <button type="button" id="btn-lobby-briefing" className="btn btn-secondary btn-sm" onClick={onOpenBriefing}>
+            ▶ ルール説明を再生
           </button>
           {!isMonitor && (
             <a
