@@ -4,7 +4,7 @@ import { HomeView } from './components/HomeView';
 import { LobbyView } from './components/LobbyView';
 import { PlayerGameView } from './components/PlayerGameView';
 import { ResultsView } from './components/ResultsView';
-import { useGameSocket } from './hooks/useSocket';
+import { usePeerGame } from './hooks/usePeerGame';
 import { SoundCue, useSound } from './hooks/useSound';
 
 function parseUrlParams(): { tab: 'join' | 'create' | 'monitor'; code: string; autoBoard: boolean } {
@@ -29,7 +29,7 @@ export const App: React.FC = () => {
     sound.play(cue);
   };
 
-  const game = useGameSocket(handleSoundCue);
+  const game = usePeerGame(handleSoundCue);
   const [stealthMode, setStealthMode] = useState(true);
   const autoJoinedBoardRef = useRef(false);
 

@@ -1,4 +1,3 @@
-import crypto from 'node:crypto';
 import {
   FinalStanding,
   FullRoundBidEntry,
@@ -58,7 +57,19 @@ export interface GameManagerCallbacks {
 
 const CODE_CHARS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 
-function generateRoomCode(existing: Set<string>): string {
+function randomHex(byteLength: number): string {
+  const bytes = new Uint8Array(byteLength);
+  if (typeof globalThis !== 'undefined' && globalThis.crypto?.getRandomValues) {
+    globalThis.crypto.getRandomValues(bytes);
+  } else {
+    for (let i = 0; i < byteLength; i++) {
+      bytes[i] = Math.floor(Math.random() * 256);
+    }
+  }
+  return Array.from(bytes, (b) => b.toString(16).padStart(2, '0')).join('');
+}
+
+export function generateRoomCode(existing: Set<string> = new Set()): string {
   for (let attempt = 0; attempt < 100; attempt++) {
     let code = '';
     for (let i = 0; i < 4; i++) {
@@ -66,11 +77,11 @@ function generateRoomCode(existing: Set<string>): string {
     }
     if (!existing.has(code)) return code;
   }
-  return crypto.randomBytes(2).toString('hex').toUpperCase();
+  return randomHex(2).toUpperCase();
 }
 
 function generateToken(): string {
-  return crypto.randomBytes(12).toString('hex');
+  return randomHex(12);
 }
 
 function sanitizeConfig(input: RoomConfig): RoomConfig {
@@ -128,10 +139,13 @@ export class GameManager {
     socketId: string,
     hostName: string,
     hostRole: 'player' | 'monitor',
-    rawConfig: RoomConfig
+    rawConfig: RoomConfig,
+    forcedRoomCode?: string
   ): { roomCode: string; playerId: string | null; token: string } {
     const config = sanitizeConfig(rawConfig);
-    const roomCode = generateRoomCode(new Set(this.rooms.keys()));
+    const roomCode = forcedRoomCode
+      ? forcedRoomCode.trim().toUpperCase()
+      : generateRoomCode(new Set(this.rooms.keys()));
     const token = generateToken();
     const now = this.nowFn();
 

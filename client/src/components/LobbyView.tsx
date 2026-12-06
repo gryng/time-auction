@@ -27,8 +27,9 @@ export const LobbyView: React.FC<LobbyViewProps> = ({
   const [copied, setCopied] = useState(false);
   const [showRules, setShowRules] = useState(false);
 
-  const joinUrl = `${window.location.origin}/?join=${roomState.roomCode}`;
-  const boardUrl = `${window.location.origin}/?board=${roomState.roomCode}`;
+  const baseUrl = `${window.location.origin}${window.location.pathname}`;
+  const joinUrl = `${baseUrl}?join=${roomState.roomCode}`;
+  const boardUrl = `${baseUrl}?board=${roomState.roomCode}`;
 
   useEffect(() => {
     QRCode.toDataURL(joinUrl, {

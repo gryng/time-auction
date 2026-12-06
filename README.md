@@ -2,6 +2,11 @@
 
 Netflix『悪魔の計略 ～デビルズ・プラン～』シーズン2（2日目 監獄マッチ）の **「タイムオークション」** を、同じ部屋に集まってスマホ＋共有モニター（電光掲示板）で遊べるリアルタイムWebアプリです。
 
+## 公開URL（GitHub Pages）
+
+- https://gryng.github.io/time-auction/
+- サーバー不要・クレジットカード不要・参加者アカウント不要（PeerJS / WebRTC によるP2Pリアルタイム通信）
+
 ## 主な特徴
 
 - **2種類の画面モード**
@@ -12,37 +17,10 @@ Netflix『悪魔の計略 ～デビルズ・プラン～』シーズン2（2日�
 - **効果音（Web Audio API）**: カウントダウン、開始チャイム、落札発表、ゲーム終了SE（外部音声ファイル不要）。
 - **感想戦ログ**: ゲーム終了後に、全ラウンドの全員の入札時間・パス・残り時間推移を一覧表示。
 
-## ローカル起動方法
+## ローカル開発・テスト
 
 ```bash
 npm install
-npm run dev
-```
-
-- フロントエンド: `http://localhost:5173`
-- バックエンド（Socket.IO）: `http://localhost:3001`
-
-### 同じ部屋のスマホからアクセスする場合（本番ビルド）
-
-```bash
-npm run build
-npm start
-```
-
-起動時にコンソールへ表示される LAN IP（例: `http://192.168.x.x:3001`）をPCやスマホで開いてください。ルーム作成後に表示されるQRコードをスマホで読み取るだけで参加できます。
-
-## テスト
-
-```bash
+npm run dev:client
 npm test
 ```
-
-## Render へのデプロイ（無料枠で公開）
-
-1. [Render](https://render.com/) に GitHub アカウントでログイン
-2. **New +** → **Blueprint** を選択し、このリポジトリ（`gryng/time-auction`）を指定（または下のボタンから直接起動）
-3. `render.yaml` が自動で読み込まれるので **Apply** をクリック
-4. 数分で `https://time-auction-xxxx.onrender.com` のようなURLが発行され、そのまま全員のスマホから遊べます
-
-[![Deploy to Render](https://render.com/images/deploy-to-render-button.svg)](https://render.com/deploy?repo=https://github.com/gryng/time-auction)
-
