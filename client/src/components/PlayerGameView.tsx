@@ -15,6 +15,7 @@ interface PlayerGameViewProps {
   onForceCountdown: () => void;
   onNextRound: () => void;
   onPlaySound: (cue: SoundCue) => void;
+  onSpeak?: (text: string, opts?: { rate?: number; pitch?: number }) => void;
 }
 
 const RING_RADIUS = 152;
@@ -30,6 +31,7 @@ export const PlayerGameView: React.FC<PlayerGameViewProps> = ({
   onRelease,
   onNextRound,
   onPlaySound,
+  onSpeak,
 }) => {
   const [displayMs, setDisplayMs] = useState(0);
   const [localPressed, setLocalPressed] = useState(false);
@@ -73,6 +75,7 @@ export const PlayerGameView: React.FC<PlayerGameViewProps> = ({
         if (secCeil > 0 && secCeil !== lastCountdownSecRef.current) {
           lastCountdownSecRef.current = secCeil;
           onPlaySound('countdown_tick');
+          onSpeak?.(String(secCeil), { rate: 1.1 });
         }
         rafId = requestAnimationFrame(update);
       } else if (roomState.phase === 'BIDDING' && roomState.biddingStartedAt !== null) {
@@ -310,6 +313,7 @@ export const PlayerGameView: React.FC<PlayerGameViewProps> = ({
               personal={personal}
               variant="mobile"
               onPlaySound={onPlaySound}
+              onSpeak={onSpeak}
             />
           </div>
         )}

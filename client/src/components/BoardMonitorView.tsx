@@ -11,6 +11,7 @@ interface BoardMonitorViewProps {
   onForceCountdown: () => void;
   onNextRound: () => void;
   onPlaySound: (cue: SoundCue) => void;
+  onSpeak?: (text: string, opts?: { rate?: number; pitch?: number }) => void;
 }
 
 export const BoardMonitorView: React.FC<BoardMonitorViewProps> = ({
@@ -20,6 +21,7 @@ export const BoardMonitorView: React.FC<BoardMonitorViewProps> = ({
   onForceCountdown,
   onNextRound,
   onPlaySound,
+  onSpeak,
 }) => {
   const [displayMs, setDisplayMs] = useState(0);
   const lastCountdownSecRef = useRef<number | null>(null);
@@ -36,6 +38,7 @@ export const BoardMonitorView: React.FC<BoardMonitorViewProps> = ({
         if (secCeil > 0 && secCeil !== lastCountdownSecRef.current) {
           lastCountdownSecRef.current = secCeil;
           onPlaySound('countdown_tick');
+          onSpeak?.(String(secCeil), { rate: 1.1 });
         }
         rafId = requestAnimationFrame(update);
       } else if (roomState.phase === 'BIDDING' && roomState.biddingStartedAt !== null) {
@@ -115,6 +118,7 @@ export const BoardMonitorView: React.FC<BoardMonitorViewProps> = ({
               roomState={roomState}
               variant="board"
               onPlaySound={onPlaySound}
+              onSpeak={onSpeak}
             />
 
             {isHost && (

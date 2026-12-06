@@ -8,6 +8,7 @@ interface RoundResultRevealProps {
   personal?: PersonalState | null;
   variant: 'mobile' | 'board';
   onPlaySound: (cue: SoundCue) => void;
+  onSpeak?: (text: string, opts?: { rate?: number; pitch?: number }) => void;
 }
 
 interface RankedPlayer {
@@ -48,6 +49,7 @@ export const RoundResultReveal: React.FC<RoundResultRevealProps> = ({
   personal,
   variant,
   onPlaySound,
+  onSpeak,
 }) => {
   const result = roomState.lastRoundResult;
   const [stage, setStage] = useState<'ANNOUNCING' | 'WINNER' | 'STANDINGS'>('ANNOUNCING');
@@ -107,10 +109,18 @@ export const RoundResultReveal: React.FC<RoundResultRevealProps> = ({
     setStage('ANNOUNCING');
     setScoreCountedUp(false);
     onPlaySound('reveal_suspense');
+    onSpeak?.(result.outcome === 'WINNER' ? '落札者が決まりました。' : 'オークション終了。');
 
     const tWinner = setTimeout(() => {
       setStage('WINNER');
       onPlaySound(result.outcome === 'WINNER' ? 'round_end_winner' : 'round_end_nobid');
+      if (result.outcome === 'WINNER') {
+        onSpeak?.(`ウィナー、${result.winnerName}さん。バッジを獲得しました。`);
+      } else if (result.outcome === 'TIE') {
+        onSpeak?.('同点のため、流札となりました。');
+      } else {
+        onSpeak?.('入札者がいないため、流札となりました。');
+      }
       if (result.outcome === 'WINNER' && personal?.playerId && result.winnerId === personal.playerId) {
         navigator.vibrate?.([35, 50, 90]);
       }

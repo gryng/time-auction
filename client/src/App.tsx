@@ -6,6 +6,7 @@ import { PlayerGameView } from './components/PlayerGameView';
 import { ResultsView } from './components/ResultsView';
 import { usePeerGame } from './hooks/usePeerGame';
 import { SoundCue, useSound } from './hooks/useSound';
+import { useVoiceGM } from './hooks/useVoiceGM';
 import { formatDurationJa } from './utils/format';
 
 function parseUrlParams(): { tab: 'join' | 'create' | 'monitor'; code: string; autoBoard: boolean } {
@@ -23,8 +24,9 @@ function parseUrlParams(): { tab: 'join' | 'create' | 'monitor'; code: string; a
 
 export const App: React.FC = () => {
   const initialParams = useMemo(() => parseUrlParams(), []);
-  // Sound defaults ON for monitor URLs, OFF for smartphones in the same room (toggleable in menu)
+  // Sound & Voice GM default ON for monitor/host, OFF for guest smartphones (toggleable in MENU)
   const sound = useSound(initialParams.autoBoard);
+  const voiceGM = useVoiceGM(initialParams.autoBoard);
 
   const handleSoundCue = (cue: SoundCue) => {
     // RoundResultReveal plays suspense -> winner/nobid -> score_up in sync with the animation
@@ -36,13 +38,53 @@ export const App: React.FC = () => {
   const [stealthMode, setStealthMode] = useState(true);
   const [menuOpen, setMenuOpen] = useState(false);
   const autoJoinedBoardRef = useRef(false);
+  const lastAnnouncedKeyRef = useRef<string>('');
 
-  // Sync default sound when entering monitor mode
+  // Auto-enable Sound & GM Voice for Monitor or Host (when entering a room)
   useEffect(() => {
     if (game.session?.role === 'monitor') {
       sound.setEnabled(true);
+      voiceGM.setEnabled(true);
+    } else if (game.session?.isHost) {
+      voiceGM.setEnabled(true);
     }
-  }, [game.session?.role]);
+  }, [game.session?.role, game.session?.isHost]);
+
+  // Game Master voice narration on phase transitions
+  useEffect(() => {
+    const st = game.roomState;
+    if (!st) {
+      lastAnnouncedKeyRef.current = '';
+      return;
+    }
+
+    const key = `${st.roomCode}:${st.phase}:${st.currentRound}`;
+    if (key === lastAnnouncedKeyRef.current) return;
+    lastAnnouncedKeyRef.current = key;
+
+    if (st.phase === 'READY') {
+      if (st.currentRound === 1) {
+        voiceGM.speak('タイムオークションを開始します。第1ラウンド、スタンバイしてください。');
+      } else if (st.currentRound === st.config.totalRounds) {
+        voiceGM.speak(`最終ラウンド、第${st.currentRound}ラウンドを開始します。スタンバイしてください。`);
+      } else {
+        voiceGM.speak(`第${st.currentRound}ラウンドを開始します。スタンバイしてください。`);
+      }
+    } else if (st.phase === 'BIDDING') {
+      voiceGM.speak('オークション、スタート。', { rate: 1.02 });
+    } else if (st.phase === 'GAME_OVER' && st.finalStandings) {
+      const winners = st.finalStandings.filter((s) => s.isWinner).map((s) => `${s.playerName}さん`);
+      const eliminated = st.finalStandings.filter((s) => s.isEliminated).map((s) => `${s.playerName}さん`);
+      let line = '全ラウンド終了。';
+      if (winners.length > 0) {
+        line += `優勝は、${winners.join('、')}です。おめでとうございます。`;
+      }
+      if (eliminated.length > 0) {
+        line += `そして、脱落者は、${eliminated.join('、')}です。`;
+      }
+      voiceGM.speak(line);
+    }
+  }, [game.roomState?.roomCode, game.roomState?.phase, game.roomState?.currentRound, voiceGM.speak]);
 
   // Sync stealth default from room config when joining a room
   useEffect(() => {
@@ -181,6 +223,38 @@ export const App: React.FC = () => {
                 </span>
               </label>
 
+              {voiceGM.supported && (
+                <>
+                  <label className="toggle-row">
+                    <div className="toggle-text">
+                      <span className="toggle-title">GM音声アナウンス</span>
+                      <span className="toggle-desc">進行・カウントダウン・落札者を読み上げ</span>
+                    </div>
+                    <span className="switch">
+                      <input
+                        id="btn-toggle-voice-gm"
+                        type="checkbox"
+                        checked={voiceGM.enabled}
+                        onChange={(e) => voiceGM.setEnabled(e.target.checked)}
+                      />
+                      <span className="switch-track" />
+                    </span>
+                  </label>
+                  {voiceGM.enabled && (
+                    <button
+                      type="button"
+                      id="btn-test-voice-gm"
+                      className="btn btn-secondary btn-sm btn-full"
+                      onClick={() =>
+                        voiceGM.speak('タイムオークションを開始します。スタンバイしてください。')
+                      }
+                    >
+                      GM音声をテスト再生
+                    </button>
+                  )}
+                </>
+              )}
+
               {game.roomState && !isMonitor && (
                 <label className="toggle-row">
                   <div className="toggle-text">
@@ -303,6 +377,7 @@ export const App: React.FC = () => {
           onForceCountdown={game.forceCountdown}
           onNextRound={game.nextRound}
           onPlaySound={sound.play}
+          onSpeak={voiceGM.speak}
         />
       ) : (
         <PlayerGameView
@@ -316,6 +391,7 @@ export const App: React.FC = () => {
           onForceCountdown={game.forceCountdown}
           onNextRound={game.nextRound}
           onPlaySound={sound.play}
+          onSpeak={voiceGM.speak}
         />
       )}
     </div>
