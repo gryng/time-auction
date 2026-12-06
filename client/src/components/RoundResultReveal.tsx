@@ -57,8 +57,9 @@ export const RoundResultReveal: React.FC<RoundResultRevealProps> = ({
   onSpeak,
 }) => {
   const result = roomState.lastRoundResult;
-  const [stage, setStage] = useState<'ANNOUNCING' | 'WINNER' | 'STANDINGS'>('ANNOUNCING');
+  const [stage, setStage] = useState<'ANNOUNCING' | 'SUSPENSE' | 'WINNER' | 'STANDINGS'>('ANNOUNCING');
   const [scoreCountedUp, setScoreCountedUp] = useState(false);
+  const [rouletteIdx, setRouletteIdx] = useState(0);
 
   const isBoard = variant === 'board';
   const precision = roomState.config.tiePrecisionMs;
@@ -108,27 +109,39 @@ export const RoundResultReveal: React.FC<RoundResultRevealProps> = ({
     [rankedPlayers]
   );
 
-  // Choreography timeline per round — waits for each GM line to finish speaking before advancing!
+  // Rapidly cycle player names during SUSPENSE stage for heart-pounding tension
+  useEffect(() => {
+    if (stage !== 'SUSPENSE' || roomState.players.length === 0) return;
+    const interval = setInterval(() => {
+      setRouletteIdx((prev) => (prev + 1) % roomState.players.length);
+    }, 115);
+    return () => clearInterval(interval);
+  }, [stage, roomState.players.length]);
+
+  // Choreography timeline per round — FINISH -> 2.8s Heartbeat Suspense -> 勝者 ◯◯ -> Standings
   useEffect(() => {
     if (!result) return;
     let cancelled = false;
 
     const runSequence = async () => {
+      // Stage 0: FINISH
       setStage('ANNOUNCING');
       setScoreCountedUp(false);
       onPlaySound('reveal_suspense');
 
-      const announceLine =
-        result.outcome === 'WINNER'
-          ? 'Finish. We have a winner.'
-          : 'Finish. Auction closed.';
       await Promise.all([
-        waitMs(1450),
-        Promise.resolve(onSpeak?.(announceLine, { lang: 'en-US', maxWaitMs: 3200 })),
+        waitMs(1150),
+        Promise.resolve(onSpeak?.('Finish.', { lang: 'en-US', maxWaitMs: 2000 })),
       ]);
       if (cancelled) return;
 
-      // Stage 1: Winner Reveal
+      // Stage 0.5: Heart-pounding suspense buildup (~2.8s) + breathless pause
+      setStage('SUSPENSE');
+      onPlaySound('reveal_drumroll');
+      await waitMs(2850);
+      if (cancelled) return;
+
+      // Stage 1: Winner Reveal (勝者 ◯◯)
       setStage('WINNER');
       onPlaySound(result.outcome === 'WINNER' ? 'round_end_winner' : 'round_end_nobid');
       if (result.outcome === 'WINNER' && personal?.playerId && result.winnerId === personal.playerId) {
@@ -146,7 +159,6 @@ export const RoundResultReveal: React.FC<RoundResultRevealProps> = ({
               )
             );
           } else {
-            // Speak English intro + Japanese name in deepest male voice + English outro
             await Promise.resolve(
               onSpeak?.(`The winner of round ${result.round} is.`, {
                 lang: 'en-US',
@@ -197,7 +209,6 @@ export const RoundResultReveal: React.FC<RoundResultRevealProps> = ({
       await Promise.all([waitMs(result.outcome === 'WINNER' ? 1700 : 1500), winnerSpeechPromise]);
       if (cancelled) return;
 
-      // Extra brief beat after voice finishes before sliding to standings
       await waitMs(500);
       if (cancelled) return;
 
@@ -223,20 +234,19 @@ export const RoundResultReveal: React.FC<RoundResultRevealProps> = ({
     }
   };
 
+  const rouletteName = roomState.players[rouletteIdx]?.name ?? '???';
+
   return (
     <div
       className={`reveal-container ${isBoard ? 'reveal-container--board' : ''}`}
       onClick={stage !== 'STANDINGS' ? skipReveal : undefined}
     >
-      {/* STAGE 0: Dramatic FINISH Announcement */}
+      {/* STAGE 0: Dramatic FINISH */}
       {stage === 'ANNOUNCING' && (
         <div className="reveal-stage reveal-fade-up">
           <span className="hero-eyebrow">ROUND {result.round}</span>
           <div className={`reveal-finish-word ${isBoard ? 'reveal-finish-word--board' : ''}`}>
             FINISH
-          </div>
-          <div className="reveal-finish-sub">
-            {result.outcome === 'WINNER' ? 'WE HAVE A WINNER' : 'AUCTION CLOSED'}
           </div>
           <div className="reveal-sweep-track">
             <div className="reveal-sweep-bar" />
@@ -244,7 +254,24 @@ export const RoundResultReveal: React.FC<RoundResultRevealProps> = ({
         </div>
       )}
 
-      {/* STAGE 1: Luxurious Winner Celebration + Gold Foil Shower + Score +1 Count-Up */}
+      {/* STAGE 0.5: Heart-Pounding Suspense Buildup */}
+      {stage === 'SUSPENSE' && (
+        <div className="reveal-stage suspense-stage reveal-fade-up">
+          <span className="hero-eyebrow">ROUND {result.round} // JUDGING</span>
+          <div className={`suspense-ring ${isBoard ? 'suspense-ring--board' : ''}`}>
+            <div className="suspense-ring-pulse" aria-hidden="true" />
+            <span className="suspense-label">勝者は…</span>
+            <div className={`suspense-roulette-name ${isBoard ? 'suspense-roulette-name--board' : ''}`}>
+              {rouletteName}
+            </div>
+          </div>
+          <div className="suspense-tension-track">
+            <div className="suspense-tension-fill" />
+          </div>
+        </div>
+      )}
+
+      {/* STAGE 1: Luxurious Winner Celebration (勝者 ◯◯) + Gold Foil Shower + Score +1 Count-Up */}
       {stage === 'WINNER' && (
         <div
           className={`reveal-stage reveal-winner-impact ${
@@ -253,7 +280,6 @@ export const RoundResultReveal: React.FC<RoundResultRevealProps> = ({
         >
           {result.outcome === 'WINNER' && winnerRow ? (
             <>
-              {/* Golden radial spotlight burst + cascading gold foil particles */}
               <div className="celebration-halo" aria-hidden="true" />
               <div className="celebration-particles" aria-hidden="true">
                 {GOLD_PARTICLES.map((pt) => (
@@ -274,7 +300,6 @@ export const RoundResultReveal: React.FC<RoundResultRevealProps> = ({
                 ))}
               </div>
 
-              {/* Engraved Brass Crown Crest */}
               <div className="celebration-crest" aria-hidden="true">
                 <svg viewBox="0 0 64 42" width={isBoard ? 96 : 48} height={isBoard ? 64 : 32}>
                   <path
@@ -298,10 +323,10 @@ export const RoundResultReveal: React.FC<RoundResultRevealProps> = ({
                 </svg>
               </div>
 
-              {didIWin && <span className="celebration-you-won">★ YOU WON THIS ROUND ★</span>}
+              {didIWin && <span className="celebration-you-won">★ 落札成功 ★</span>}
 
               <span className={`reveal-winner-eyebrow ${isBoard ? 'reveal-winner-eyebrow--board' : ''}`}>
-                WINNER
+                勝者
               </span>
               <div
                 className={`reveal-winner-name reveal-winner-name--gold ${
@@ -317,7 +342,7 @@ export const RoundResultReveal: React.FC<RoundResultRevealProps> = ({
 
               {result.winningBidMs !== null && (
                 <div className={`mono reveal-winning-time ${isBoard ? 'reveal-winning-time--board' : ''}`}>
-                  WINNING BID {formatMs(result.winningBidMs, precision)}
+                  落札時間 {formatMs(result.winningBidMs, precision)}
                 </div>
               )}
 
@@ -346,14 +371,14 @@ export const RoundResultReveal: React.FC<RoundResultRevealProps> = ({
                 className={`reveal-winner-name ${isBoard ? 'reveal-winner-name--board' : ''}`}
                 style={{ color: 'var(--ink-primary)' }}
               >
-                DRAW ({result.tiedCount} TIED)
+                同点流札（{result.tiedCount}名）
               </div>
               {result.winningBidMs !== null && (
                 <div className={`mono reveal-winning-time ${isBoard ? 'reveal-winning-time--board' : ''}`}>
                   {formatMs(result.winningBidMs, precision)}
                 </div>
               )}
-              <p className="field-hint">同点流札 — バッジ獲得者なし（入札時間は消費されます）</p>
+              <p className="field-hint">バッジ獲得者なし（入札時間は消費されます）</p>
             </>
           ) : (
             <>
@@ -362,9 +387,9 @@ export const RoundResultReveal: React.FC<RoundResultRevealProps> = ({
                 className={`reveal-winner-name ${isBoard ? 'reveal-winner-name--board' : ''}`}
                 style={{ color: 'var(--ink-secondary)' }}
               >
-                NO WINNER
+                入札なし（流札）
               </div>
-              <p className="field-hint">入札なし（流札）— バッジ獲得者なし</p>
+              <p className="field-hint">このラウンドのバッジ獲得者はいません</p>
             </>
           )}
         </div>
@@ -373,7 +398,6 @@ export const RoundResultReveal: React.FC<RoundResultRevealProps> = ({
       {/* STAGE 2: Ceremonial Gold Round Winner Pedestal + Distinct Matte Obsidian Standings Ledger */}
       {stage === 'STANDINGS' && (
         <div className="reveal-standings-wrap reveal-fade-up">
-          {/* 1) Round Winner Pedestal — Radiant Centered Gold Card */}
           <div
             className={`round-winner-pedestal ${isBoard ? 'round-winner-pedestal--board' : ''} ${
               result.outcome !== 'WINNER' ? 'round-winner-pedestal--muted' : ''
@@ -381,7 +405,7 @@ export const RoundResultReveal: React.FC<RoundResultRevealProps> = ({
           >
             <div className="pedestal-eyebrow">
               {result.outcome === 'WINNER'
-                ? `♛ ROUND ${result.round} WINNER`
+                ? `♛ ROUND ${result.round} 勝者`
                 : `ROUND ${result.round} RESULT`}
             </div>
 
@@ -394,7 +418,7 @@ export const RoundResultReveal: React.FC<RoundResultRevealProps> = ({
                   <span className="pedestal-badge-pill">+1 VICTORY BADGE</span>
                   {result.winningBidMs !== null && (
                     <span className="pedestal-time-pill mono">
-                      BID {formatMs(result.winningBidMs, precision)}
+                      落札時間 {formatMs(result.winningBidMs, precision)}
                     </span>
                   )}
                 </div>

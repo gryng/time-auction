@@ -2876,3 +2876,101 @@ select {
     grid-template-columns: 1fr;
   }
 }
+
+/* ---------- Heart-Pounding Suspense Stage (between FINISH and 勝者 ◯◯) ---------- */
+
+.suspense-stage {
+  gap: 18px;
+  padding: 28px 12px;
+}
+
+.suspense-ring {
+  position: relative;
+  min-width: min(82%, 340px);
+  padding: 24px 28px;
+  border-radius: var(--radius-lg);
+  border: 1px solid var(--border-crimson);
+  background: radial-gradient(circle at 50% 50%, rgba(168, 36, 46, 0.16) 0%, rgba(7, 7, 9, 0.92) 75%);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  overflow: hidden;
+  animation: suspenseHeartbeat 0.55s ease-in-out infinite;
+}
+
+.suspense-ring--board {
+  min-width: min(76%, 560px);
+  padding: 36px 44px;
+  gap: 14px;
+}
+
+.suspense-ring-pulse {
+  position: absolute;
+  inset: -40%;
+  background: radial-gradient(circle, rgba(223, 84, 95, 0.24) 0%, transparent 62%);
+  pointer-events: none;
+  animation: suspenseGlow 0.55s ease-in-out infinite;
+}
+
+.suspense-label {
+  position: relative;
+  z-index: 2;
+  font-size: 0.9rem;
+  font-weight: 700;
+  letter-spacing: 0.3em;
+  padding-left: 0.3em;
+  color: var(--brass);
+}
+
+.suspense-roulette-name {
+  position: relative;
+  z-index: 2;
+  font-size: clamp(1.7rem, 7vw, 2.5rem);
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  color: rgba(241, 234, 220, 0.78);
+  filter: blur(0.4px);
+}
+
+.suspense-roulette-name--board {
+  font-size: clamp(2.8rem, 7vw, 4.6rem);
+}
+
+.suspense-tension-track {
+  width: min(320px, 82%);
+  height: 4px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.08);
+  overflow: hidden;
+}
+
+.suspense-tension-fill {
+  height: 100%;
+  width: 100%;
+  transform-origin: left center;
+  background: linear-gradient(90deg, var(--crimson) 0%, var(--brass-bright) 100%);
+  animation: segFill 2.8s cubic-bezier(0.35, 0, 0.85, 1) forwards;
+}
+
+@keyframes suspenseHeartbeat {
+  0%,
+  100% {
+    transform: scale(1);
+    border-color: rgba(168, 36, 46, 0.45);
+  }
+  50% {
+    transform: scale(1.028);
+    border-color: rgba(228, 197, 142, 0.65);
+  }
+}
+
+@keyframes suspenseGlow {
+  0%,
+  100% {
+    opacity: 0.35;
+  }
+  50% {
+    opacity: 0.9;
+  }
+}

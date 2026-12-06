@@ -5,6 +5,7 @@ export type SoundCue =
   | 'countdown_start'
   | 'bidding_start'
   | 'reveal_suspense'
+  | 'reveal_drumroll'
   | 'score_up'
   | 'round_end_winner'
   | 'round_end_nobid'
@@ -77,12 +78,21 @@ export function useSound(defaultEnabled: boolean) {
           tone(659.25, 0.03, 0.6, 'sine', 0.1);
           break;
         case 'reveal_suspense':
-          // Taut low-end double heartbeat before winner reveal
-          tone(98, 0, 0.28, 'triangle', 0.2);
-          tone(146.83, 0.04, 0.26, 'sine', 0.08);
-          tone(110, 0.45, 0.35, 'triangle', 0.22);
-          tone(164.81, 0.48, 0.35, 'sine', 0.09);
+          // Crisp low impact on FINISH
+          tone(98, 0, 0.34, 'triangle', 0.22);
+          tone(146.83, 0.02, 0.3, 'sine', 0.1);
           break;
+        case 'reveal_drumroll': {
+          // 2.5s accelerating heartbeat / timpani buildup before breathless silence
+          const beats = [0, 0.55, 1.02, 1.42, 1.75, 2.02, 2.23, 2.4];
+          beats.forEach((offset, idx) => {
+            const baseFreq = 72 + idx * 6;
+            const gain = 0.14 + idx * 0.014;
+            tone(baseFreq, offset, 0.18, 'triangle', gain);
+            tone(baseFreq * 1.5, offset + 0.02, 0.14, 'sine', gain * 0.45);
+          });
+          break;
+        }
         case 'score_up':
           // Sparkling dual-octave golden bell chime
           tone(587.33, 0, 0.14, 'triangle', 0.14);
