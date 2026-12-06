@@ -1973,3 +1973,58 @@ select {
     transform: translate3d(var(--shard-drift, 18px), 290px, 0) rotate(420deg) scale(1);
   }
 }
+
+/* ---------- Monumental Board Monitor Winner Scale ---------- */
+
+.reveal-container--board {
+  max-width: 1040px;
+}
+
+.reveal-winner-eyebrow--board {
+  font-size: 1.5rem;
+  letter-spacing: 0.46em;
+  padding-left: 0.46em;
+}
+
+.reveal-winner-name--board {
+  font-size: clamp(4.2rem, 11vw, 8.2rem);
+  letter-spacing: 0.08em;
+  line-height: 1.08;
+}
+
+.reveal-winning-time--board {
+  font-size: 1.6rem;
+}
+
+.reveal-score-box--board {
+  padding: 18px 42px;
+}
+
+.reveal-score-box--board .reveal-score-num {
+  font-size: 3.4rem;
+}
+
+.reveal-score-box--board .reveal-plus-one {
+  font-size: 1.55rem;
+}
+
+.reveal-summary-banner--board {
+  padding: 22px 28px;
+  background:
+    radial-gradient(ellipse 65% 120% at 25% 50%, rgba(228, 197, 142, 0.2), transparent 72%),
+    linear-gradient(90deg, rgba(206, 169, 108, 0.16) 0%, rgba(16, 17, 21, 0.92) 100%);
+  border-width: 1.5px;
+}
+
+.reveal-summary-winner--board {
+  font-size: clamp(2.4rem, 5.5vw, 4.2rem);
+  line-height: 1.1;
+  gap: 14px;
+  color: #f6e1b4;
+  text-shadow: 0 2px 20px rgba(228, 197, 142, 0.35);
+}
+
+.reveal-summary-time--board {
+  font-size: clamp(1.35rem, 2.6vw, 2.1rem);
+  color: var(--brass-bright);
+}

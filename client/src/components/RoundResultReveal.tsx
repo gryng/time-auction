@@ -228,7 +228,7 @@ export const RoundResultReveal: React.FC<RoundResultRevealProps> = ({
 
               {/* Engraved Brass Crown Crest */}
               <div className="celebration-crest" aria-hidden="true">
-                <svg viewBox="0 0 64 42" width={isBoard ? 64 : 48} height={isBoard ? 42 : 32}>
+                <svg viewBox="0 0 64 42" width={isBoard ? 96 : 48} height={isBoard ? 64 : 32}>
                   <path
                     d="M6 34 L12 12 L24 22 L32 6 L40 22 L52 12 L58 34 Z"
                     fill="url(#crownGold)"
@@ -252,7 +252,9 @@ export const RoundResultReveal: React.FC<RoundResultRevealProps> = ({
 
               {didIWin && <span className="celebration-you-won">★ YOU WON THIS ROUND ★</span>}
 
-              <span className="reveal-winner-eyebrow">WINNER</span>
+              <span className={`reveal-winner-eyebrow ${isBoard ? 'reveal-winner-eyebrow--board' : ''}`}>
+                WINNER
+              </span>
               <div
                 className={`reveal-winner-name reveal-winner-name--gold ${
                   isBoard ? 'reveal-winner-name--board' : ''
@@ -261,17 +263,25 @@ export const RoundResultReveal: React.FC<RoundResultRevealProps> = ({
                 {result.winnerName}
               </div>
 
-              <div className="ornament-divider" style={{ maxWidth: 240 }} aria-hidden="true">
+              <div className="ornament-divider" style={{ maxWidth: isBoard ? 420 : 240 }} aria-hidden="true">
                 ◆
               </div>
 
               {result.winningBidMs !== null && (
-                <div className="mono reveal-winning-time">
+                <div className={`mono reveal-winning-time ${isBoard ? 'reveal-winning-time--board' : ''}`}>
                   落札時間 {formatMs(result.winningBidMs, precision)}
                 </div>
               )}
 
-              <div className={`reveal-score-box ${scoreCountedUp ? 'reveal-score-box--pop' : ''}`}>
+              <div
+                className={[
+                  'reveal-score-box',
+                  isBoard ? 'reveal-score-box--board' : '',
+                  scoreCountedUp ? 'reveal-score-box--pop' : '',
+                ]
+                  .filter(Boolean)
+                  .join(' ')}
+              >
                 <span className="reveal-score-label">VICTORY BADGES</span>
                 <div className="reveal-score-counter">
                   <span className="mono reveal-score-num">
@@ -291,7 +301,7 @@ export const RoundResultReveal: React.FC<RoundResultRevealProps> = ({
                 同点流札（{result.tiedCount}名同率）
               </div>
               {result.winningBidMs !== null && (
-                <div className="mono reveal-winning-time">
+                <div className={`mono reveal-winning-time ${isBoard ? 'reveal-winning-time--board' : ''}`}>
                   {formatMs(result.winningBidMs, precision)}
                 </div>
               )}
@@ -315,27 +325,33 @@ export const RoundResultReveal: React.FC<RoundResultRevealProps> = ({
       {/* STAGE 2: Winner Summary + Full Live Standings with Rank Movement */}
       {stage === 'STANDINGS' && (
         <div className="reveal-standings-wrap reveal-fade-up">
-          <div className="reveal-summary-banner">
+          <div className={`reveal-summary-banner ${isBoard ? 'reveal-summary-banner--board' : ''}`}>
             <div className="reveal-summary-left">
-              <span className="hero-eyebrow">ROUND {result.round}</span>
+              <span className="hero-eyebrow">ROUND {result.round} WINNER</span>
               {result.outcome === 'WINNER' ? (
-                <div className="reveal-summary-winner">
-                  <span className="reveal-winner-prefix">WINNER</span>
+                <div className={`reveal-summary-winner ${isBoard ? 'reveal-summary-winner--board' : ''}`}>
+                  {!isBoard && <span className="reveal-winner-prefix">WINNER</span>}
                   <span>{result.winnerName}</span>
-                  <span className="tag">+1</span>
+                  <span className="tag">+1 BADGE</span>
                 </div>
               ) : result.outcome === 'TIE' ? (
-                <div className="reveal-summary-winner" style={{ color: 'var(--ink-primary)' }}>
+                <div
+                  className={`reveal-summary-winner ${isBoard ? 'reveal-summary-winner--board' : ''}`}
+                  style={{ color: 'var(--ink-primary)' }}
+                >
                   同点流札（{result.tiedCount}名同率）
                 </div>
               ) : (
-                <div className="reveal-summary-winner" style={{ color: 'var(--ink-secondary)' }}>
+                <div
+                  className={`reveal-summary-winner ${isBoard ? 'reveal-summary-winner--board' : ''}`}
+                  style={{ color: 'var(--ink-secondary)' }}
+                >
                   入札なし（流札）
                 </div>
               )}
             </div>
             {result.winningBidMs !== null && (
-              <div className="mono reveal-summary-time">
+              <div className={`mono reveal-summary-time ${isBoard ? 'reveal-summary-time--board' : ''}`}>
                 {formatMs(result.winningBidMs, precision)}
               </div>
             )}
