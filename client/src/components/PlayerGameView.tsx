@@ -309,18 +309,6 @@ export const PlayerGameView: React.FC<PlayerGameViewProps> = ({
         </div>
       )}
 
-      {/* Host quick override during READY */}
-      {isHost && roomState.phase === 'READY' && (
-        <button
-          type="button"
-          id="btn-force-countdown"
-          className="btn btn-secondary btn-sm btn-full"
-          onClick={onForceCountdown}
-        >
-          ホスト操作：カウントダウンを強制開始
-        </button>
-      )}
-
       {/* Compact Badge Standings (hidden during stealth mode and during full ROUND_RESULT ranking) */}
       {!isStealthActive && roomState.phase !== 'ROUND_RESULT' && (
         <div className="score-mini-bar" aria-label="現在の獲得バッジ数">

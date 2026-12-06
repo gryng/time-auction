@@ -54,8 +54,9 @@ export const HomeView: React.FC<HomeViewProps> = ({
   return (
     <main className="main-container">
       <section className="hero">
-        <span className="hero-eyebrow">PRISON MATCH // DEATH ROOM</span>
+        <span className="hero-eyebrow">DEATH ROOM // PRISON MATCH</span>
         <h1 className="hero-title">TIME AUCTION</h1>
+        <div className="ornament-divider" aria-hidden="true">◆</div>
         <p className="hero-sub">
           自分の「持ち時間」を賭けてバッジを競り落とす心理戦オークション。
           ボタンを押している間だけ時間が減り、最後まで押し続けた1名だけが落札する。

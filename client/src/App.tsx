@@ -6,6 +6,7 @@ import { PlayerGameView } from './components/PlayerGameView';
 import { ResultsView } from './components/ResultsView';
 import { usePeerGame } from './hooks/usePeerGame';
 import { SoundCue, useSound } from './hooks/useSound';
+import { formatDurationJa } from './utils/format';
 
 function parseUrlParams(): { tab: 'join' | 'create' | 'monitor'; code: string; autoBoard: boolean } {
   const params = new URLSearchParams(window.location.search);
@@ -22,7 +23,7 @@ function parseUrlParams(): { tab: 'join' | 'create' | 'monitor'; code: string; a
 
 export const App: React.FC = () => {
   const initialParams = useMemo(() => parseUrlParams(), []);
-  // Sound defaults ON for monitor URLs, OFF for smartphones in the same room (toggleable anytime)
+  // Sound defaults ON for monitor URLs, OFF for smartphones in the same room (toggleable in menu)
   const sound = useSound(initialParams.autoBoard);
 
   const handleSoundCue = (cue: SoundCue) => {
@@ -33,6 +34,7 @@ export const App: React.FC = () => {
 
   const game = usePeerGame(handleSoundCue);
   const [stealthMode, setStealthMode] = useState(true);
+  const [menuOpen, setMenuOpen] = useState(false);
   const autoJoinedBoardRef = useRef(false);
 
   // Sync default sound when entering monitor mode
@@ -62,6 +64,16 @@ export const App: React.FC = () => {
       game.joinMonitor(initialParams.code);
     }
   }, [initialParams, game.connected, game.session, game.joinMonitor]);
+
+  // Close menu on Escape
+  useEffect(() => {
+    if (!menuOpen) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setMenuOpen(false);
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [menuOpen]);
 
   // Screen Wake Lock while in an active room to prevent mobile screen sleep
   useEffect(() => {
@@ -101,43 +113,147 @@ export const App: React.FC = () => {
     stealthMode &&
     (game.roomState?.phase === 'COUNTDOWN' || game.roomState?.phase === 'BIDDING');
 
+  const handleLeave = () => {
+    setMenuOpen(false);
+    game.leaveRoom();
+  };
+
   return (
     <div className={`app-shell ${isStealthActive ? 'app-shell--stealth' : ''}`}>
       <header className={`topbar ${isStealthActive ? 'topbar--stealth' : ''}`}>
         <div className="brand-mark">
+          <span className="brand-emblem" aria-hidden="true">◆</span>
           <span className="brand-title">TIME AUCTION</span>
           {game.roomState && <span className="room-chip">{game.roomState.roomCode}</span>}
         </div>
 
-        <div className="topbar-actions">
-          {game.roomState && !isMonitor && (
-            <button
-              type="button"
-              id="btn-toggle-stealth"
-              className={`icon-btn ${stealthMode ? 'icon-btn--active' : ''}`}
-              onClick={() => setStealthMode((v) => !v)}
-              title="入札中に画面の明るさや色変化を抑えます"
-            >
-              ステルス {stealthMode ? 'ON' : 'OFF'}
-            </button>
-          )}
-
-          <button
-            type="button"
-            id="btn-toggle-sound"
-            className={`icon-btn ${sound.enabled ? 'icon-btn--active' : ''}`}
-            onClick={() => sound.setEnabled((v) => !v)}
-          >
-            SE {sound.enabled ? 'ON' : 'OFF'}
-          </button>
-
-          {game.session && (
-            <button type="button" id="btn-leave-room" className="icon-btn" onClick={game.leaveRoom}>
-              退出
-            </button>
-          )}
-        </div>
+        <button
+          type="button"
+          id="btn-open-menu"
+          className="menu-trigger"
+          onClick={() => setMenuOpen(true)}
+          aria-label="メニューを開く"
+          aria-expanded={menuOpen}
+        >
+          <span>MENU</span>
+          <span aria-hidden="true">☰</span>
+        </button>
       </header>
+
+      {/* Slide-Over Settings & Room Menu */}
+      {menuOpen && (
+        <div
+          className="menu-backdrop"
+          role="dialog"
+          aria-modal="true"
+          aria-label="オプションメニュー"
+          onClick={() => setMenuOpen(false)}
+        >
+          <div className="menu-drawer" onClick={(e) => e.stopPropagation()}>
+            <div className="menu-drawer-header">
+              <span className="menu-drawer-title">◆ MENU</span>
+              <button
+                type="button"
+                id="btn-close-menu"
+                className="btn btn-secondary btn-sm"
+                onClick={() => setMenuOpen(false)}
+              >
+                閉じる
+              </button>
+            </div>
+
+            <div className="menu-section">
+              <span className="menu-section-label">オプション設定</span>
+
+              <label className="toggle-row">
+                <div className="toggle-text">
+                  <span className="toggle-title">効果音（SE）</span>
+                  <span className="toggle-desc">カウントダウン・落札発表・順位音</span>
+                </div>
+                <span className="switch">
+                  <input
+                    id="btn-toggle-sound"
+                    type="checkbox"
+                    checked={sound.enabled}
+                    onChange={(e) => sound.setEnabled(e.target.checked)}
+                  />
+                  <span className="switch-track" />
+                </span>
+              </label>
+
+              {game.roomState && !isMonitor && (
+                <label className="toggle-row">
+                  <div className="toggle-text">
+                    <span className="toggle-title">ステルスUI</span>
+                    <span className="toggle-desc">入札中、画面の光で離脱がバレるのを防ぐ</span>
+                  </div>
+                  <span className="switch">
+                    <input
+                      id="btn-toggle-stealth"
+                      type="checkbox"
+                      checked={stealthMode}
+                      onChange={(e) => setStealthMode(e.target.checked)}
+                    />
+                    <span className="switch-track" />
+                  </span>
+                </label>
+              )}
+            </div>
+
+            {game.roomState && (
+              <div className="menu-section">
+                <span className="menu-section-label">現在のルーム情報</span>
+                <div
+                  style={{
+                    padding: '12px',
+                    borderRadius: 'var(--radius-sm)',
+                    background: 'rgba(7, 7, 9, 0.85)',
+                    border: '1px solid var(--border-subtle)',
+                    fontSize: '0.78rem',
+                    color: 'var(--ink-secondary)',
+                    lineHeight: 1.7,
+                  }}
+                >
+                  <div>
+                    ルームコード：<span className="mono" style={{ color: 'var(--brass-bright)', fontWeight: 700 }}>{game.roomState.roomCode}</span>
+                  </div>
+                  <div>
+                    持ち時間：{formatDurationJa(game.roomState.config.initialTimeSec)} ／ 全{game.roomState.config.totalRounds}R
+                  </div>
+                  <div>
+                    残り時間表示：{game.roomState.config.showOwnRemainingTime ? 'ON' : 'OFF（番組公式）'}
+                  </div>
+                </div>
+              </div>
+            )}
+
+            {game.session && (
+              <div className="menu-footer">
+                {isHost && game.roomState?.phase === 'READY' && (
+                  <button
+                    type="button"
+                    className="btn btn-secondary btn-sm btn-full"
+                    onClick={() => {
+                      setMenuOpen(false);
+                      game.forceCountdown();
+                    }}
+                  >
+                    カウントダウンを強制開始
+                  </button>
+                )}
+                <button
+                  type="button"
+                  id="btn-leave-room"
+                  className="btn btn-danger btn-sm btn-full"
+                  onClick={handleLeave}
+                >
+                  ルームから退出する
+                </button>
+              </div>
+            )}
+          </div>
+        </div>
+      )}
 
       {game.error && (
         <div style={{ maxWidth: 560, width: '100%', margin: '12px auto 0', padding: '0 16px' }}>
