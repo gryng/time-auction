@@ -1628,3 +1628,218 @@ select {
     padding: 16px;
   }
 }
+
+/* ---------- Life Drain Gauge & Circular Ring ---------- */
+
+.life-vignette {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 15;
+  box-shadow: inset 0 0 90px rgba(168, 36, 46, 0.42);
+  animation: lifeVignettePulse 1.6s ease-in-out infinite;
+}
+
+.life-vignette--critical {
+  box-shadow: inset 0 0 130px rgba(208, 36, 52, 0.65);
+  animation-duration: 0.9s;
+}
+
+.life-meter {
+  padding: 10px 14px 12px;
+  border-radius: var(--radius-md);
+  background: rgba(13, 14, 18, 0.92);
+  border: 1px solid var(--border-subtle);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  transition: border-color 0.25s ease;
+}
+
+.life-meter--draining {
+  border-color: var(--border-crimson);
+  background: linear-gradient(180deg, rgba(32, 12, 15, 0.92) 0%, rgba(13, 10, 12, 0.96) 100%);
+}
+
+.life-meter--stealth {
+  background: #060608;
+  border-color: rgba(255, 255, 255, 0.04);
+}
+
+.life-meter-header {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.life-meter-label {
+  font-family: var(--font-display);
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.24em;
+  color: var(--ink-muted);
+}
+
+.life-meter--draining .life-meter-label {
+  color: var(--crimson-bright);
+}
+
+.life-meter--stealth .life-meter-label {
+  color: #423f3a;
+}
+
+.life-meter-numbers {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+}
+
+.life-drain-delta {
+  font-size: 0.84rem;
+  font-weight: 700;
+  color: var(--crimson-bright);
+}
+
+.life-meter--stealth .life-drain-delta {
+  color: #5c3337;
+}
+
+.life-meter-time {
+  font-size: 1.15rem;
+  font-weight: 700;
+  color: var(--ink-primary);
+}
+
+.life-meter--low .life-meter-time {
+  color: var(--crimson-bright);
+}
+
+.life-meter--stealth .life-meter-time {
+  color: #545049;
+}
+
+.life-bar-track {
+  position: relative;
+  width: 100%;
+  height: 7px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.07);
+  overflow: hidden;
+}
+
+.life-meter--stealth .life-bar-track {
+  background: rgba(255, 255, 255, 0.03);
+}
+
+.life-bar-fill {
+  height: 100%;
+  border-radius: 999px;
+  background: linear-gradient(90deg, var(--brass-deep) 0%, var(--brass-bright) 100%);
+  transition: background 0.35s ease;
+}
+
+.life-meter--mid .life-bar-fill {
+  background: linear-gradient(90deg, #8f3b22 0%, #d47b43 100%);
+}
+
+.life-meter--low .life-bar-fill {
+  background: linear-gradient(90deg, #75121b 0%, #df3a48 100%);
+}
+
+.life-meter--draining .life-bar-fill {
+  background: linear-gradient(90deg, #7a121c 0%, #e04250 100%);
+  box-shadow: 0 0 12px rgba(224, 66, 80, 0.45);
+}
+
+.life-meter--stealth .life-bar-fill {
+  background: #3d282a;
+  box-shadow: none;
+}
+
+/* Circular Life Ring tightly wrapping the HOLD medallion */
+.hold-pad-ring-wrap {
+  position: relative;
+  width: min(82vw, 314px);
+  height: min(82vw, 314px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.hold-ring-svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  transform: rotate(-90deg);
+  pointer-events: none;
+}
+
+.hold-ring-track {
+  fill: none;
+  stroke: rgba(255, 255, 255, 0.06);
+  stroke-width: 4;
+}
+
+.hold-ring-progress {
+  fill: none;
+  stroke: var(--brass);
+  stroke-width: 4.5;
+  stroke-linecap: round;
+  transition: stroke 0.35s ease;
+}
+
+.hold-ring-svg--mid .hold-ring-progress {
+  stroke: #d47b43;
+}
+
+.hold-ring-svg--low .hold-ring-progress {
+  stroke: #df3a48;
+}
+
+.hold-ring-svg--draining .hold-ring-progress {
+  stroke: #e04250;
+  filter: drop-shadow(0 0 6px rgba(224, 66, 80, 0.55));
+}
+
+.hold-ring-svg--stealth .hold-ring-track {
+  stroke: rgba(255, 255, 255, 0.025);
+  stroke-width: 2.5;
+}
+
+.hold-ring-svg--stealth .hold-ring-progress {
+  stroke: rgba(138, 52, 58, 0.45);
+  stroke-width: 2.5;
+  filter: none;
+}
+
+.hold-pad--draining:not(.hold-pad--stealth) {
+  animation: holdHeartbeat 1.2s ease-in-out infinite;
+}
+
+@keyframes lifeVignettePulse {
+  0%,
+  100% {
+    opacity: 0.45;
+  }
+  50% {
+    opacity: 1;
+  }
+}
+
+@keyframes holdHeartbeat {
+  0%,
+  100% {
+    box-shadow:
+      inset 0 0 0 8px rgba(7, 7, 9, 0.78),
+      inset 0 0 0 9px rgba(223, 84, 95, 0.3),
+      0 12px 32px rgba(0, 0, 0, 0.85);
+  }
+  50% {
+    box-shadow:
+      inset 0 0 0 8px rgba(7, 7, 9, 0.78),
+      inset 0 0 0 9px rgba(223, 84, 95, 0.65),
+      0 0 36px rgba(168, 36, 46, 0.32);
+  }
+}

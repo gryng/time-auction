@@ -17,6 +17,9 @@ interface PlayerGameViewProps {
   onPlaySound: (cue: SoundCue) => void;
 }
 
+const RING_RADIUS = 152;
+const RING_CIRCUMFERENCE = 2 * Math.PI * RING_RADIUS;
+
 export const PlayerGameView: React.FC<PlayerGameViewProps> = ({
   roomState,
   personal,
@@ -25,13 +28,13 @@ export const PlayerGameView: React.FC<PlayerGameViewProps> = ({
   stealthMode,
   onPress,
   onRelease,
-  onForceCountdown,
   onNextRound,
   onPlaySound,
 }) => {
   const [displayMs, setDisplayMs] = useState(0);
   const [localPressed, setLocalPressed] = useState(false);
   const lastCountdownSecRef = useRef<number | null>(null);
+  const lastDrainPulseSecRef = useRef<number>(0);
   const activePointerIdRef = useRef<number | null>(null);
 
   const isStealthActive =
@@ -42,6 +45,7 @@ export const PlayerGameView: React.FC<PlayerGameViewProps> = ({
     if (roomState.phase === 'READY' || roomState.phase === 'ROUND_RESULT') {
       setLocalPressed(false);
       activePointerIdRef.current = null;
+      lastDrainPulseSecRef.current = 0;
     }
   }, [roomState.phase, roomState.currentRound]);
 
@@ -50,6 +54,11 @@ export const PlayerGameView: React.FC<PlayerGameViewProps> = ({
       setLocalPressed(false);
     }
   }, [personal?.hasReleasedThisRound, roomState.phase]);
+
+  const isExhausted = Boolean(personal?.isExhausted);
+  const isHolding = localPressed || Boolean(personal?.isHolding);
+  const isActivelyDraining =
+    roomState.phase === 'BIDDING' && isHolding && !personal?.hasReleasedThisRound && !isExhausted;
 
   // High-precision animation frame timer
   useEffect(() => {
@@ -80,6 +89,16 @@ export const PlayerGameView: React.FC<PlayerGameViewProps> = ({
     rafId = requestAnimationFrame(update);
     return () => cancelAnimationFrame(rafId);
   }, [roomState.phase, roomState.countdownEndAt, roomState.biddingStartedAt, clockOffsetMs, onPlaySound]);
+
+  // Subtle 1-second haptic heartbeat while actively burning life
+  useEffect(() => {
+    if (!isActivelyDraining) return;
+    const secFloor = Math.floor(displayMs / 1000);
+    if (secFloor > 0 && secFloor !== lastDrainPulseSecRef.current) {
+      lastDrainPulseSecRef.current = secFloor;
+      navigator.vibrate?.(10);
+    }
+  }, [isActivelyDraining, displayMs]);
 
   // Keyboard Spacebar support for desktop play/testing
   useEffect(() => {
@@ -117,14 +136,11 @@ export const PlayerGameView: React.FC<PlayerGameViewProps> = ({
     };
   }, [roomState.phase, personal?.isExhausted, personal?.hasReleasedThisRound, localPressed, onPress, onRelease]);
 
-  const isExhausted = Boolean(personal?.isExhausted);
   const canInteractPad =
     !isExhausted &&
     (roomState.phase === 'READY' ||
       roomState.phase === 'COUNTDOWN' ||
       (roomState.phase === 'BIDDING' && !personal?.hasReleasedThisRound));
-
-  const isHolding = localPressed || Boolean(personal?.isHolding);
 
   const handlePointerDown = (e: React.PointerEvent<HTMLButtonElement>) => {
     if (!canInteractPad) return;
@@ -154,16 +170,18 @@ export const PlayerGameView: React.FC<PlayerGameViewProps> = ({
     }
   };
 
-  // Compute live own remaining time if showOwnRemainingTime is ON
-  let shownRemainingMs = personal?.remainingMs ?? null;
-  if (
-    shownRemainingMs !== null &&
-    roomState.phase === 'BIDDING' &&
-    isHolding &&
-    !personal?.hasReleasedThisRound
-  ) {
-    shownRemainingMs = Math.max(0, shownRemainingMs - displayMs);
+  // Compute live own remaining life if showOwnRemainingTime is ON
+  const initialMs = Math.max(1000, roomState.config.initialTimeSec * 1000);
+  const canShowLife = roomState.config.showOwnRemainingTime && personal?.remainingMs !== null && personal?.remainingMs !== undefined;
+  let liveRemainingMs = canShowLife ? (personal!.remainingMs as number) : null;
+  if (liveRemainingMs !== null && isActivelyDraining) {
+    liveRemainingMs = Math.max(0, liveRemainingMs - displayMs);
   }
+
+  const lifeRatio = liveRemainingMs !== null ? Math.max(0, Math.min(1, liveRemainingMs / initialMs)) : 1;
+  const lifeTier: 'high' | 'mid' | 'low' =
+    lifeRatio > 0.5 ? 'high' : lifeRatio > 0.25 ? 'mid' : 'low';
+  const ringDashOffset = RING_CIRCUMFERENCE * (1 - lifeRatio);
 
   const isFinalRoundDone =
     roomState.phase === 'ROUND_RESULT' &&
@@ -171,28 +189,87 @@ export const PlayerGameView: React.FC<PlayerGameViewProps> = ({
 
   return (
     <main className="player-stage">
-      {/* Top round & own time strip */}
+      {/* Ominous crimson edge vignette while actively burning life (disabled in Stealth Mode) */}
+      {isActivelyDraining && !isStealthActive && (
+        <div
+          className={`life-vignette ${lifeTier === 'low' ? 'life-vignette--critical' : ''}`}
+          aria-hidden="true"
+        />
+      )}
+
+      {/* Top round strip */}
       <div className={`round-strip ${isStealthActive ? 'round-strip--stealth' : ''}`}>
         <span className="round-label">
           ROUND {roomState.currentRound} / {roomState.config.totalRounds}
         </span>
-        <span className="mono" style={{ fontSize: '0.82rem', color: isStealthActive ? '#524e47' : 'var(--ink-secondary)' }}>
-          {roomState.config.showOwnRemainingTime && shownRemainingMs !== null
-            ? `残り ${formatMs(shownRemainingMs, roomState.config.tiePrecisionMs)}`
-            : '残り時間：非表示'}
-        </span>
+        {!canShowLife && (
+          <span className="mono" style={{ fontSize: '0.78rem', color: isStealthActive ? '#46433e' : 'var(--ink-muted)' }}>
+            LIFE 非表示
+          </span>
+        )}
+        {canShowLife && (
+          <span
+            className="mono"
+            style={{
+              fontSize: '0.74rem',
+              letterSpacing: '0.1em',
+              color: isStealthActive
+                ? '#4c4740'
+                : isActivelyDraining
+                  ? 'var(--crimson-bright)'
+                  : 'var(--ink-muted)',
+            }}
+          >
+            {isActivelyDraining ? '● DRAINING' : `${Math.round(lifeRatio * 100)}%`}
+          </span>
+        )}
       </div>
+
+      {/* Live Life Gauge Bar (shown whenever showOwnRemainingTime is ON, except during full ROUND_RESULT) */}
+      {canShowLife && liveRemainingMs !== null && roomState.phase !== 'ROUND_RESULT' && (
+        <section
+          className={[
+            'life-meter',
+            `life-meter--${lifeTier}`,
+            isActivelyDraining ? 'life-meter--draining' : '',
+            isStealthActive ? 'life-meter--stealth' : '',
+          ]
+            .filter(Boolean)
+            .join(' ')}
+          aria-label="残りライフ（持ち時間）"
+        >
+          <div className="life-meter-header">
+            <span className="life-meter-label">LIFE</span>
+            <div className="life-meter-numbers">
+              {isActivelyDraining && (
+                <span className="life-drain-delta mono">
+                  -{formatMs(displayMs, roomState.config.tiePrecisionMs)}
+                </span>
+              )}
+              <span className="life-meter-time mono">
+                {formatMs(liveRemainingMs, roomState.config.tiePrecisionMs)}
+              </span>
+            </div>
+          </div>
+          <div className="life-bar-track">
+            <div
+              className="life-bar-fill"
+              style={{ width: `${(lifeRatio * 100).toFixed(2)}%` }}
+            />
+          </div>
+        </section>
+      )}
 
       {/* Central Timer / Result Header */}
       <section className="timer-readout">
         {roomState.phase === 'READY' && (
           <>
-            <div className="timer-digits" style={{ fontSize: '2.1rem', color: 'var(--brass-bright)' }}>
+            <div className="timer-digits" style={{ fontSize: '2.05rem', color: 'var(--brass-bright)' }}>
               待機中 ({roomState.readyHoldingCount}/{roomState.eligiblePlayerCount})
             </div>
             <p className="timer-caption">
               {isExhausted
-                ? '持ち時間が0のため、このラウンドには参加できません。'
+                ? 'ライフが0のため、このラウンドには参加できません。'
                 : '全員がボタンを長押しするとカウントダウンが始まります。'}
             </p>
           </>
@@ -217,7 +294,11 @@ export const PlayerGameView: React.FC<PlayerGameViewProps> = ({
               {formatMs(displayMs, roomState.config.tiePrecisionMs)}
             </div>
             <p className={`timer-caption ${isStealthActive ? 'timer-caption--stealth' : ''}`}>
-              {isStealthActive ? 'ステルスモード中' : 'オークション進行中'}
+              {isStealthActive
+                ? 'ステルスモード中'
+                : isActivelyDraining
+                  ? 'あなたのライフを削っています...'
+                  : 'オークション進行中'}
             </p>
           </>
         )}
@@ -234,59 +315,87 @@ export const PlayerGameView: React.FC<PlayerGameViewProps> = ({
         )}
       </section>
 
-      {/* Main Tactile Hold Button (hidden in ROUND_RESULT) */}
+      {/* Main Tactile Hold Medallion with Circular Draining Life Ring */}
       {roomState.phase !== 'ROUND_RESULT' ? (
         <div className="hold-pad-wrap">
-          <button
-            type="button"
-            id="auction-hold-button"
-            className={[
-              'hold-pad',
-              isHolding ? 'hold-pad--pressed' : '',
-              isStealthActive ? 'hold-pad--stealth' : '',
-              !canInteractPad ? 'hold-pad--disabled' : '',
-            ]
-              .filter(Boolean)
-              .join(' ')}
-            onPointerDown={handlePointerDown}
-            onPointerUp={handlePointerUpOrCancel}
-            onPointerCancel={handlePointerUpOrCancel}
-            onContextMenu={(e) => e.preventDefault()}
-            disabled={!canInteractPad}
-          >
-            <span className="hold-pad-main">
-              {isExhausted
-                ? 'TIME 0'
-                : roomState.phase === 'BIDDING' && personal?.hasReleasedThisRound
-                  ? isStealthActive
-                    ? '•'
-                    : '離脱済み'
-                  : isHolding
+          <div className="hold-pad-ring-wrap">
+            {canShowLife && (
+              <svg
+                className={[
+                  'hold-ring-svg',
+                  `hold-ring-svg--${lifeTier}`,
+                  isActivelyDraining ? 'hold-ring-svg--draining' : '',
+                  isStealthActive ? 'hold-ring-svg--stealth' : '',
+                ]
+                  .filter(Boolean)
+                  .join(' ')}
+                viewBox="0 0 320 320"
+                aria-hidden="true"
+              >
+                <circle className="hold-ring-track" cx="160" cy="160" r={RING_RADIUS} />
+                <circle
+                  className="hold-ring-progress"
+                  cx="160"
+                  cy="160"
+                  r={RING_RADIUS}
+                  strokeDasharray={RING_CIRCUMFERENCE}
+                  strokeDashoffset={ringDashOffset}
+                />
+              </svg>
+            )}
+
+            <button
+              type="button"
+              id="auction-hold-button"
+              className={[
+                'hold-pad',
+                isHolding ? 'hold-pad--pressed' : '',
+                isActivelyDraining ? 'hold-pad--draining' : '',
+                isStealthActive ? 'hold-pad--stealth' : '',
+                !canInteractPad ? 'hold-pad--disabled' : '',
+              ]
+                .filter(Boolean)
+                .join(' ')}
+              onPointerDown={handlePointerDown}
+              onPointerUp={handlePointerUpOrCancel}
+              onPointerCancel={handlePointerUpOrCancel}
+              onContextMenu={(e) => e.preventDefault()}
+              disabled={!canInteractPad}
+            >
+              <span className="hold-pad-main">
+                {isExhausted
+                  ? 'LIFE 0'
+                  : roomState.phase === 'BIDDING' && personal?.hasReleasedThisRound
                     ? isStealthActive
-                      ? 'HOLD'
-                      : 'HOLDING'
-                    : 'HOLD'}
-            </span>
-            <span className="hold-pad-sub">
-              {isExhausted
-                ? '持ち時間を使い切りました'
-                : roomState.phase === 'READY'
-                  ? isHolding
-                    ? 'そのまま押し続けて待機...'
-                    : '長押しして準備完了'
-                  : roomState.phase === 'COUNTDOWN'
-                    ? isHolding
-                      ? '参加予定（離すとパス）'
-                      : 'パス状態（0までに押せば参加）'
-                    : personal?.hasReleasedThisRound
+                      ? '•'
+                      : '離脱済み'
+                    : isHolding
                       ? isStealthActive
-                        ? '他プレイヤー終了待ち'
-                        : '入札確定・他プレイヤー待機中'
-                      : isStealthActive
-                        ? '離すと入札確定'
-                        : '押し続けている間、時間を消費'}
-            </span>
-          </button>
+                        ? 'HOLD'
+                        : 'HOLDING'
+                      : 'HOLD'}
+              </span>
+              <span className="hold-pad-sub">
+                {isExhausted
+                  ? 'ライフを使い切りました'
+                  : roomState.phase === 'READY'
+                    ? isHolding
+                      ? 'そのまま押し続けて待機...'
+                      : '長押しして準備完了'
+                    : roomState.phase === 'COUNTDOWN'
+                      ? isHolding
+                        ? '参加予定（離すとパス）'
+                        : 'パス状態（0までに押せば参加）'
+                      : personal?.hasReleasedThisRound
+                        ? isStealthActive
+                          ? '他プレイヤー終了待ち'
+                          : '入札確定・他プレイヤー待機中'
+                        : isStealthActive
+                          ? '離すと入札確定'
+                          : '押している間、ライフを消費'}
+              </span>
+            </button>
+          </div>
         </div>
       ) : (
         <div className="form-stack">

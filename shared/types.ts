@@ -42,7 +42,7 @@ export const PRESET_CONFIGS: Record<Exclude<PresetId, 'custom'>, RoomConfig> = {
     initialTimeSec: 600,
     totalRounds: 19,
     countdownSec: 5,
-    showOwnRemainingTime: false,
+    showOwnRemainingTime: true,
     showWinningBidTime: true,
     tiePrecisionMs: 100,
     roundAdvanceMode: 'manual',

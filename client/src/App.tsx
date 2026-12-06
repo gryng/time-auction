@@ -221,7 +221,7 @@ export const App: React.FC = () => {
                     持ち時間：{formatDurationJa(game.roomState.config.initialTimeSec)} ／ 全{game.roomState.config.totalRounds}R
                   </div>
                   <div>
-                    残り時間表示：{game.roomState.config.showOwnRemainingTime ? 'ON' : 'OFF（番組公式）'}
+                    残り時間表示：{game.roomState.config.showOwnRemainingTime ? 'ON' : 'OFF（記憶モード）'}
                   </div>
                 </div>
               </div>

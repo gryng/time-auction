@@ -188,7 +188,7 @@ export const RuleSettings: React.FC<RuleSettingsProps> = ({ config, onChange, di
             <label className="toggle-row">
               <div className="toggle-text">
                 <span className="toggle-title">自分の残り持ち時間を表示する</span>
-                <span className="toggle-desc">OFFが番組公式（各自で残り時間を記憶・計算）</span>
+                <span className="toggle-desc">デフォルトON（OFFにすると番組公式の記憶モード）</span>
               </div>
               <span className="switch">
                 <input
