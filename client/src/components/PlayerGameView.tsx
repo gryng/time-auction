@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { PersonalState, PublicRoomState } from '../../../shared/types';
 import { SoundCue } from '../hooks/useSound';
+import { ENGLISH_COUNTDOWN, SpeakOptions } from '../hooks/useVoiceGM';
 import { formatMs } from '../utils/format';
 import { RoundResultReveal } from './RoundResultReveal';
 
@@ -15,7 +16,7 @@ interface PlayerGameViewProps {
   onForceCountdown: () => void;
   onNextRound: () => void;
   onPlaySound: (cue: SoundCue) => void;
-  onSpeak?: (text: string, opts?: { rate?: number; pitch?: number }) => void;
+  onSpeak?: (text: string, opts?: SpeakOptions) => Promise<void> | void;
 }
 
 const RING_RADIUS = 152;
@@ -75,7 +76,8 @@ export const PlayerGameView: React.FC<PlayerGameViewProps> = ({
         if (secCeil > 0 && secCeil !== lastCountdownSecRef.current) {
           lastCountdownSecRef.current = secCeil;
           onPlaySound('countdown_tick');
-          onSpeak?.(String(secCeil), { rate: 1.1 });
+          const word = ENGLISH_COUNTDOWN[secCeil] ?? String(secCeil);
+          onSpeak?.(word, { lang: 'en-US', rate: 1.04, maxWaitMs: 950 });
         }
         rafId = requestAnimationFrame(update);
       } else if (roomState.phase === 'BIDDING' && roomState.biddingStartedAt !== null) {

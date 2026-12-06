@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { PersonalState, PublicPlayer, PublicRoomState } from '../../../shared/types';
 import { SoundCue } from '../hooks/useSound';
+import { SpeakOptions } from '../hooks/useVoiceGM';
 import { formatMs } from '../utils/format';
 
 interface RoundResultRevealProps {
@@ -8,7 +9,7 @@ interface RoundResultRevealProps {
   personal?: PersonalState | null;
   variant: 'mobile' | 'board';
   onPlaySound: (cue: SoundCue) => void;
-  onSpeak?: (text: string, opts?: { rate?: number; pitch?: number }) => void;
+  onSpeak?: (text: string, opts?: SpeakOptions) => Promise<void> | void;
 }
 
 interface RankedPlayer {
@@ -42,6 +43,10 @@ function computeRankMap(entries: Array<{ id: string; badges: number }>): Map<str
     rankMap.set(sorted[i].id, currentRank);
   }
   return rankMap;
+}
+
+function waitMs(ms: number): Promise<void> {
+  return new Promise((resolve) => setTimeout(resolve, ms));
 }
 
 export const RoundResultReveal: React.FC<RoundResultRevealProps> = ({
@@ -103,45 +108,62 @@ export const RoundResultReveal: React.FC<RoundResultRevealProps> = ({
     [rankedPlayers]
   );
 
-  // Choreography timeline per round
+  // Choreography timeline per round — waits for each GM line to finish speaking before advancing!
   useEffect(() => {
     if (!result) return;
-    setStage('ANNOUNCING');
-    setScoreCountedUp(false);
-    onPlaySound('reveal_suspense');
-    onSpeak?.(result.outcome === 'WINNER' ? '落札者が決まりました。' : 'オークション終了。');
+    let cancelled = false;
 
-    const tWinner = setTimeout(() => {
+    const runSequence = async () => {
+      setStage('ANNOUNCING');
+      setScoreCountedUp(false);
+      onPlaySound('reveal_suspense');
+
+      const announceLine =
+        result.outcome === 'WINNER' ? '落札者が決まりました。' : 'オークション終了。';
+      await Promise.all([
+        waitMs(1400),
+        Promise.resolve(onSpeak?.(announceLine, { maxWaitMs: 3500 })),
+      ]);
+      if (cancelled) return;
+
+      // Stage 1: Winner Reveal
       setStage('WINNER');
       onPlaySound(result.outcome === 'WINNER' ? 'round_end_winner' : 'round_end_nobid');
-      if (result.outcome === 'WINNER') {
-        onSpeak?.(`ウィナー、${result.winnerName}さん。バッジを獲得しました。`);
-      } else if (result.outcome === 'TIE') {
-        onSpeak?.('同点のため、流札となりました。');
-      } else {
-        onSpeak?.('入札者がいないため、流札となりました。');
-      }
       if (result.outcome === 'WINNER' && personal?.playerId && result.winnerId === personal.playerId) {
         navigator.vibrate?.([35, 50, 90]);
       }
-    }, 1300);
 
-    const tScoreUp = setTimeout(() => {
+      const winnerLine =
+        result.outcome === 'WINNER'
+          ? `ウィナー、${result.winnerName}さん。バッジを獲得しました。`
+          : result.outcome === 'TIE'
+            ? '同点のため、流札となりました。'
+            : '入札者がいないため、流札となりました。';
+
+      const winnerSpeechPromise = Promise.resolve(onSpeak?.(winnerLine, { maxWaitMs: 4500 }));
+
       if (result.outcome === 'WINNER') {
+        await waitMs(950);
+        if (cancelled) return;
         setScoreCountedUp(true);
         onPlaySound('score_up');
       }
-    }, 2150);
 
-    const tStandings = setTimeout(() => {
+      await Promise.all([waitMs(result.outcome === 'WINNER' ? 1600 : 1500), winnerSpeechPromise]);
+      if (cancelled) return;
+
+      // Extra brief beat after voice finishes before sliding to standings
+      await waitMs(450);
+      if (cancelled) return;
+
       setScoreCountedUp(true);
       setStage('STANDINGS');
-    }, result.outcome === 'WINNER' ? 3750 : 2600);
+    };
+
+    runSequence();
 
     return () => {
-      clearTimeout(tWinner);
-      clearTimeout(tScoreUp);
-      clearTimeout(tStandings);
+      cancelled = true;
     };
     // Trigger once per round result
     // eslint-disable-next-line react-hooks/exhaustive-deps

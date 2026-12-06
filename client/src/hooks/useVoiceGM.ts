@@ -1,23 +1,67 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 
-interface SpeakOptions {
+export interface SpeakOptions {
+  lang?: 'ja-JP' | 'en-US';
   interrupt?: boolean;
   rate?: number;
   pitch?: number;
+  maxWaitMs?: number;
 }
 
-function pickJapaneseVoice(voices: SpeechSynthesisVoice[]): SpeechSynthesisVoice | null {
-  const jaVoices = voices.filter((v) => v.lang.toLowerCase().startsWith('ja'));
-  if (jaVoices.length === 0) return null;
+const JA_MALE_KEYWORDS = [
+  'otoya',
+  'hattori',
+  'keita',
+  'ichiro',
+  'naoki',
+  'takumi',
+  'daichi',
+  'male',
+  '男',
+];
 
-  // Prefer deeper / natural Japanese voices when available
-  const preferredKeywords = ['otoya', 'hattori', 'keita', 'google 日本語', 'nanami', 'kyoko', 'o-ren'];
-  for (const kw of preferredKeywords) {
-    const found = jaVoices.find((v) => v.name.toLowerCase().includes(kw));
-    if (found) return found;
+const EN_MALE_KEYWORDS = [
+  'daniel',
+  'arthur',
+  'oliver',
+  'aaron',
+  'alex',
+  'google uk english male',
+  'david',
+  'george',
+  'ryan',
+  'guy',
+  'christopher',
+  'male',
+];
+
+function pickVoice(
+  voices: SpeechSynthesisVoice[],
+  langPrefix: 'ja' | 'en',
+  maleKeywords: string[]
+): { voice: SpeechSynthesisVoice | null; isKnownMale: boolean } {
+  const matching = voices.filter((v) => v.lang.toLowerCase().startsWith(langPrefix));
+  if (matching.length === 0) return { voice: null, isKnownMale: false };
+
+  for (const kw of maleKeywords) {
+    const found = matching.find((v) => v.name.toLowerCase().includes(kw));
+    if (found) return { voice: found, isKnownMale: true };
   }
-  return jaVoices[0];
+  return { voice: matching[0], isKnownMale: false };
 }
+
+export const ENGLISH_COUNTDOWN: Record<number, string> = {
+  10: 'Ten',
+  9: 'Nine',
+  8: 'Eight',
+  7: 'Seven',
+  6: 'Six',
+  5: 'Five',
+  4: 'Four',
+  3: 'Three',
+  2: 'Two',
+  1: 'One',
+};
 
 export function useVoiceGM(defaultEnabled: boolean) {
   const supported =
@@ -26,7 +70,14 @@ export function useVoiceGM(defaultEnabled: boolean) {
     typeof SpeechSynthesisUtterance !== 'undefined';
 
   const [enabled, setEnabled] = useState(defaultEnabled);
-  const voiceRef = useRef<SpeechSynthesisVoice | null>(null);
+  const jaVoiceRef = useRef<{ voice: SpeechSynthesisVoice | null; isKnownMale: boolean }>({
+    voice: null,
+    isKnownMale: false,
+  });
+  const enVoiceRef = useRef<{ voice: SpeechSynthesisVoice | null; isKnownMale: boolean }>({
+    voice: null,
+    isKnownMale: false,
+  });
   const enabledRef = useRef(enabled);
   enabledRef.current = enabled;
 
@@ -35,7 +86,8 @@ export function useVoiceGM(defaultEnabled: boolean) {
 
     const loadVoices = () => {
       const voices = window.speechSynthesis.getVoices();
-      voiceRef.current = pickJapaneseVoice(voices);
+      jaVoiceRef.current = pickVoice(voices, 'ja', JA_MALE_KEYWORDS);
+      enVoiceRef.current = pickVoice(voices, 'en', EN_MALE_KEYWORDS);
     };
 
     loadVoices();
@@ -71,26 +123,46 @@ export function useVoiceGM(defaultEnabled: boolean) {
   }, [supported]);
 
   const speak = useCallback(
-    (text: string, options: SpeakOptions = {}) => {
-      if (!supported || !enabledRef.current || !text.trim()) return;
-      const { interrupt = true, rate = 0.96, pitch = 0.84 } = options;
-
-      try {
-        if (interrupt) {
-          window.speechSynthesis.cancel();
-        }
-        const utterance = new SpeechSynthesisUtterance(text);
-        utterance.lang = 'ja-JP';
-        utterance.rate = rate;
-        utterance.pitch = pitch;
-        utterance.volume = 1;
-        if (voiceRef.current) {
-          utterance.voice = voiceRef.current;
-        }
-        window.speechSynthesis.speak(utterance);
-      } catch {
-        // ignore synthesis errors
+    (text: string, options: SpeakOptions = {}): Promise<void> => {
+      if (!supported || !enabledRef.current || !text.trim()) {
+        return Promise.resolve();
       }
+      const { lang = 'ja-JP', interrupt = true, rate = 0.96, maxWaitMs = 5000 } = options;
+      const picked = lang === 'en-US' ? enVoiceRef.current : jaVoiceRef.current;
+      // If the OS only has a default/female voice, lower pitch further for a deeper GM tone
+      const defaultPitch = picked.isKnownMale ? 0.86 : 0.7;
+      const pitch = options.pitch ?? defaultPitch;
+
+      return new Promise((resolve) => {
+        let done = false;
+        const finish = () => {
+          if (done) return;
+          done = true;
+          clearTimeout(guardTimer);
+          resolve();
+        };
+
+        const guardTimer = setTimeout(finish, maxWaitMs);
+
+        try {
+          if (interrupt) {
+            window.speechSynthesis.cancel();
+          }
+          const utterance = new SpeechSynthesisUtterance(text);
+          utterance.lang = picked.voice?.lang || lang;
+          utterance.rate = rate;
+          utterance.pitch = pitch;
+          utterance.volume = 1;
+          if (picked.voice) {
+            utterance.voice = picked.voice;
+          }
+          utterance.onend = finish;
+          utterance.onerror = finish;
+          window.speechSynthesis.speak(utterance);
+        } catch {
+          finish();
+        }
+      });
     },
     [supported]
   );
