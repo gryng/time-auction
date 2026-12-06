@@ -1,0 +1,106 @@
+import { useCallback, useEffect, useRef, useState } from 'react';
+
+export type SoundCue =
+  | 'countdown_tick'
+  | 'countdown_start'
+  | 'bidding_start'
+  | 'round_end_winner'
+  | 'round_end_nobid'
+  | 'game_over'
+  | 'button_press'
+  | 'button_release';
+
+export function useSound(defaultEnabled: boolean) {
+  const [enabled, setEnabled] = useState(defaultEnabled);
+  const ctxRef = useRef<AudioContext | null>(null);
+
+  const ensureContext = useCallback(() => {
+    if (typeof window === 'undefined') return null;
+    if (!ctxRef.current) {
+      const AudioCtx = window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
+      if (AudioCtx) {
+        ctxRef.current = new AudioCtx();
+      }
+    }
+    if (ctxRef.current && ctxRef.current.state === 'suspended') {
+      ctxRef.current.resume().catch(() => {});
+    }
+    return ctxRef.current;
+  }, []);
+
+  useEffect(() => {
+    const unlock = () => {
+      ensureContext();
+    };
+    window.addEventListener('pointerdown', unlock, { once: true });
+    return () => window.removeEventListener('pointerdown', unlock);
+  }, [ensureContext]);
+
+  const play = useCallback(
+    (cue: SoundCue) => {
+      if (!enabled) return;
+      const ctx = ensureContext();
+      if (!ctx) return;
+
+      const now = ctx.currentTime;
+
+      const tone = (
+        freq: number,
+        startOffset: number,
+        duration: number,
+        type: OscillatorType = 'sine',
+        gainPeak = 0.16
+      ) => {
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = type;
+        osc.frequency.setValueAtTime(freq, now + startOffset);
+        gain.gain.setValueAtTime(0.0001, now + startOffset);
+        gain.gain.exponentialRampToValueAtTime(gainPeak, now + startOffset + 0.012);
+        gain.gain.exponentialRampToValueAtTime(0.0001, now + startOffset + duration);
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.start(now + startOffset);
+        osc.stop(now + startOffset + duration + 0.02);
+      };
+
+      switch (cue) {
+        case 'countdown_start':
+        case 'countdown_tick':
+          tone(740, 0, 0.09, 'triangle', 0.14);
+          break;
+        case 'bidding_start':
+          tone(220, 0, 0.55, 'sawtooth', 0.11);
+          tone(440, 0, 0.65, 'triangle', 0.16);
+          tone(659.25, 0.03, 0.6, 'sine', 0.1);
+          break;
+        case 'round_end_winner':
+          // Gavel impact + warm brass fifth
+          tone(110, 0, 0.22, 'triangle', 0.22);
+          tone(293.66, 0.06, 0.5, 'triangle', 0.14);
+          tone(440, 0.12, 0.65, 'sine', 0.15);
+          tone(587.33, 0.18, 0.75, 'sine', 0.12);
+          break;
+        case 'round_end_nobid':
+          tone(185, 0, 0.35, 'triangle', 0.15);
+          tone(155.56, 0.14, 0.45, 'sine', 0.12);
+          break;
+        case 'game_over':
+          tone(196, 0, 0.8, 'triangle', 0.16);
+          tone(293.66, 0.12, 0.85, 'triangle', 0.14);
+          tone(392, 0.24, 1.0, 'sine', 0.16);
+          tone(493.88, 0.36, 1.2, 'sine', 0.13);
+          break;
+        case 'button_press':
+          tone(320, 0, 0.04, 'sine', 0.06);
+          break;
+        case 'button_release':
+          tone(240, 0, 0.05, 'sine', 0.05);
+          break;
+      }
+    },
+    [enabled, ensureContext]
+  );
+
+  return { enabled, setEnabled, play };
+}
