@@ -84,16 +84,20 @@ export function useSound(defaultEnabled: boolean) {
           tone(164.81, 0.48, 0.35, 'sine', 0.09);
           break;
         case 'score_up':
-          // Crisp +1 count-up chime
-          tone(587.33, 0, 0.12, 'triangle', 0.14);
-          tone(880, 0.09, 0.32, 'sine', 0.16);
+          // Sparkling dual-octave golden bell chime
+          tone(587.33, 0, 0.14, 'triangle', 0.14);
+          tone(880, 0.08, 0.22, 'sine', 0.16);
+          tone(1174.66, 0.16, 0.45, 'sine', 0.14);
           break;
         case 'round_end_winner':
-          // Gavel impact + warm brass fifth
-          tone(110, 0, 0.22, 'triangle', 0.22);
-          tone(293.66, 0.06, 0.5, 'triangle', 0.14);
-          tone(440, 0.12, 0.65, 'sine', 0.15);
-          tone(587.33, 0.18, 0.75, 'sine', 0.12);
+          // Heavy auction gavel impact + regal ascending brass fanfare
+          tone(98, 0, 0.26, 'triangle', 0.24);
+          tone(146.83, 0.02, 0.35, 'sawtooth', 0.08);
+          tone(293.66, 0.06, 0.55, 'triangle', 0.15);
+          tone(369.99, 0.13, 0.65, 'triangle', 0.13);
+          tone(440, 0.2, 0.78, 'sine', 0.16);
+          tone(587.33, 0.27, 0.95, 'sine', 0.15);
+          tone(880, 0.34, 0.85, 'sine', 0.09);
           break;
         case 'round_end_nobid':
           tone(185, 0, 0.35, 'triangle', 0.15);

@@ -1843,3 +1843,133 @@ select {
       0 0 36px rgba(168, 36, 46, 0.32);
   }
 }
+
+/* ---------- Luxurious Winner Celebration ---------- */
+
+.reveal-celebration-stage {
+  position: relative;
+  overflow: hidden;
+  border-radius: var(--radius-md);
+  padding: 32px 16px 28px;
+}
+
+.celebration-halo {
+  position: absolute;
+  inset: -20%;
+  pointer-events: none;
+  background: radial-gradient(
+    circle at 50% 42%,
+    rgba(243, 210, 138, 0.28) 0%,
+    rgba(196, 156, 93, 0.1) 38%,
+    transparent 70%
+  );
+  animation: celebrationHaloBloom 0.9s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+.celebration-particles {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  overflow: hidden;
+}
+
+.gold-shard {
+  position: absolute;
+  top: -14px;
+  border-radius: 1px;
+  background: linear-gradient(135deg, #fff2cc 0%, #e4c58e 48%, #a67c37 100%);
+  box-shadow: 0 0 8px rgba(243, 210, 138, 0.55);
+  opacity: 0;
+  animation: goldShardFall 2.2s cubic-bezier(0.25, 0.6, 0.35, 1) forwards;
+}
+
+.celebration-crest {
+  position: relative;
+  z-index: 2;
+  filter: drop-shadow(0 6px 18px rgba(228, 197, 142, 0.38));
+  animation: crestDrop 0.55s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.celebration-you-won {
+  position: relative;
+  z-index: 2;
+  font-family: var(--font-mono);
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.22em;
+  padding: 4px 12px;
+  border-radius: 999px;
+  background: rgba(228, 197, 142, 0.16);
+  border: 1px solid rgba(228, 197, 142, 0.5);
+  color: #fff0c8;
+  animation: revealFadeUp 0.4s ease both;
+}
+
+.reveal-winner-name--gold {
+  position: relative;
+  z-index: 2;
+  color: #f6e1b4;
+  text-shadow:
+    0 2px 12px rgba(228, 197, 142, 0.42),
+    0 0 34px rgba(196, 156, 93, 0.28);
+}
+
+.reveal-celebration-stage .reveal-score-box {
+  position: relative;
+  z-index: 2;
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.65);
+}
+
+.reveal-celebration-stage .reveal-score-box--pop {
+  border-color: #f3d28a;
+  box-shadow:
+    0 0 28px rgba(228, 197, 142, 0.28),
+    0 12px 32px rgba(0, 0, 0, 0.7);
+}
+
+@keyframes celebrationHaloBloom {
+  0% {
+    opacity: 0;
+    transform: scale(0.5);
+  }
+  45% {
+    opacity: 1;
+    transform: scale(1.06);
+  }
+  100% {
+    opacity: 0.85;
+    transform: scale(1);
+  }
+}
+
+@keyframes crestDrop {
+  0% {
+    opacity: 0;
+    transform: translateY(-20px) scale(0.75);
+  }
+  70% {
+    opacity: 1;
+    transform: translateY(3px) scale(1.06);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes goldShardFall {
+  0% {
+    opacity: 0;
+    transform: translate3d(0, 0, 0) rotate(0deg) scale(0.6);
+  }
+  12% {
+    opacity: 0.95;
+  }
+  80% {
+    opacity: 0.85;
+  }
+  100% {
+    opacity: 0;
+    transform: translate3d(var(--shard-drift, 18px), 290px, 0) rotate(420deg) scale(1);
+  }
+}

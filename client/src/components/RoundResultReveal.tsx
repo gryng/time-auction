@@ -21,6 +21,15 @@ interface RankedPlayer {
   isRoundWinner: boolean;
 }
 
+const GOLD_PARTICLES = Array.from({ length: 18 }, (_, i) => ({
+  id: i,
+  left: `${6 + ((i * 53) % 88)}%`,
+  delay: `${(i % 6) * 0.14}s`,
+  duration: `${1.8 + (i % 4) * 0.35}s`,
+  size: i % 3 === 0 ? 8 : i % 2 === 0 ? 6 : 4,
+  drift: `${(i % 2 === 0 ? 1 : -1) * (12 + (i % 5) * 6)}px`,
+}));
+
 function computeRankMap(entries: Array<{ id: string; badges: number }>): Map<string, number> {
   const sorted = [...entries].sort((a, b) => b.badges - a.badges);
   const rankMap = new Map<string, number>();
@@ -46,6 +55,9 @@ export const RoundResultReveal: React.FC<RoundResultRevealProps> = ({
 
   const isBoard = variant === 'board';
   const precision = roomState.config.tiePrecisionMs;
+  const didIWin = Boolean(
+    result?.outcome === 'WINNER' && personal?.playerId && result.winnerId === personal.playerId
+  );
 
   const rankedPlayers = useMemo<RankedPlayer[]>(() => {
     const winnerId = result?.outcome === 'WINNER' ? result.winnerId : null;
@@ -99,19 +111,22 @@ export const RoundResultReveal: React.FC<RoundResultRevealProps> = ({
     const tWinner = setTimeout(() => {
       setStage('WINNER');
       onPlaySound(result.outcome === 'WINNER' ? 'round_end_winner' : 'round_end_nobid');
-    }, 1350);
+      if (result.outcome === 'WINNER' && personal?.playerId && result.winnerId === personal.playerId) {
+        navigator.vibrate?.([35, 50, 90]);
+      }
+    }, 1300);
 
     const tScoreUp = setTimeout(() => {
       if (result.outcome === 'WINNER') {
         setScoreCountedUp(true);
         onPlaySound('score_up');
       }
-    }, 2050);
+    }, 2150);
 
     const tStandings = setTimeout(() => {
       setScoreCountedUp(true);
       setStage('STANDINGS');
-    }, result.outcome === 'WINNER' ? 3100 : 2500);
+    }, result.outcome === 'WINNER' ? 3750 : 2600);
 
     return () => {
       clearTimeout(tWinner);
@@ -149,15 +164,75 @@ export const RoundResultReveal: React.FC<RoundResultRevealProps> = ({
         </div>
       )}
 
-      {/* STAGE 1: Dramatic Winner Reveal + Score +1 Count-Up */}
+      {/* STAGE 1: Luxurious Winner Celebration + Gold Foil Shower + Score +1 Count-Up */}
       {stage === 'WINNER' && (
-        <div className="reveal-stage reveal-winner-impact">
+        <div
+          className={`reveal-stage reveal-winner-impact ${
+            result.outcome === 'WINNER' ? 'reveal-celebration-stage' : ''
+          }`}
+        >
           {result.outcome === 'WINNER' && winnerRow ? (
             <>
+              {/* Golden radial spotlight burst + cascading gold foil particles */}
+              <div className="celebration-halo" aria-hidden="true" />
+              <div className="celebration-particles" aria-hidden="true">
+                {GOLD_PARTICLES.map((pt) => (
+                  <span
+                    key={pt.id}
+                    className="gold-shard"
+                    style={
+                      {
+                        left: pt.left,
+                        width: pt.size,
+                        height: pt.size,
+                        animationDelay: pt.delay,
+                        animationDuration: pt.duration,
+                        '--shard-drift': pt.drift,
+                      } as React.CSSProperties
+                    }
+                  />
+                ))}
+              </div>
+
+              {/* Engraved Brass Crown Crest */}
+              <div className="celebration-crest" aria-hidden="true">
+                <svg viewBox="0 0 64 42" width={isBoard ? 64 : 48} height={isBoard ? 42 : 32}>
+                  <path
+                    d="M6 34 L12 12 L24 22 L32 6 L40 22 L52 12 L58 34 Z"
+                    fill="url(#crownGold)"
+                    stroke="#f6dfad"
+                    strokeWidth="1.5"
+                    strokeLinejoin="round"
+                  />
+                  <rect x="8" y="36" width="48" height="4" rx="2" fill="#e4c58e" />
+                  <circle cx="32" cy="5" r="2.6" fill="#fff0c8" />
+                  <circle cx="12" cy="11" r="2" fill="#f6dfad" />
+                  <circle cx="52" cy="11" r="2" fill="#f6dfad" />
+                  <defs>
+                    <linearGradient id="crownGold" x1="0" y1="0" x2="0" y2="1">
+                      <stop offset="0%" stopColor="#f8e3b2" />
+                      <stop offset="55%" stopColor="#cfa45c" />
+                      <stop offset="100%" stopColor="#8b662b" />
+                    </linearGradient>
+                  </defs>
+                </svg>
+              </div>
+
+              {didIWin && <span className="celebration-you-won">★ YOU WON THIS ROUND ★</span>}
+
               <span className="reveal-winner-eyebrow">WINNER</span>
-              <div className={`reveal-winner-name ${isBoard ? 'reveal-winner-name--board' : ''}`}>
+              <div
+                className={`reveal-winner-name reveal-winner-name--gold ${
+                  isBoard ? 'reveal-winner-name--board' : ''
+                }`}
+              >
                 {result.winnerName}
               </div>
+
+              <div className="ornament-divider" style={{ maxWidth: 240 }} aria-hidden="true">
+                ◆
+              </div>
+
               {result.winningBidMs !== null && (
                 <div className="mono reveal-winning-time">
                   落札時間 {formatMs(result.winningBidMs, precision)}
@@ -165,7 +240,7 @@ export const RoundResultReveal: React.FC<RoundResultRevealProps> = ({
               )}
 
               <div className={`reveal-score-box ${scoreCountedUp ? 'reveal-score-box--pop' : ''}`}>
-                <span className="reveal-score-label">BADGES</span>
+                <span className="reveal-score-label">VICTORY BADGES</span>
                 <div className="reveal-score-counter">
                   <span className="mono reveal-score-num">
                     {scoreCountedUp ? winnerRow.currentBadges : winnerRow.prevBadges}
@@ -177,7 +252,10 @@ export const RoundResultReveal: React.FC<RoundResultRevealProps> = ({
           ) : result.outcome === 'TIE' ? (
             <>
               <span className="hero-eyebrow">NO BADGE AWARDED</span>
-              <div className={`reveal-winner-name ${isBoard ? 'reveal-winner-name--board' : ''}`} style={{ color: 'var(--ink-primary)' }}>
+              <div
+                className={`reveal-winner-name ${isBoard ? 'reveal-winner-name--board' : ''}`}
+                style={{ color: 'var(--ink-primary)' }}
+              >
                 同点流札（{result.tiedCount}名同率）
               </div>
               {result.winningBidMs !== null && (
@@ -190,7 +268,10 @@ export const RoundResultReveal: React.FC<RoundResultRevealProps> = ({
           ) : (
             <>
               <span className="hero-eyebrow">NO BIDS</span>
-              <div className={`reveal-winner-name ${isBoard ? 'reveal-winner-name--board' : ''}`} style={{ color: 'var(--ink-secondary)' }}>
+              <div
+                className={`reveal-winner-name ${isBoard ? 'reveal-winner-name--board' : ''}`}
+                style={{ color: 'var(--ink-secondary)' }}
+              >
                 入札なし（流札）
               </div>
               <p className="field-hint">このラウンドのバッジ獲得者はいません</p>
