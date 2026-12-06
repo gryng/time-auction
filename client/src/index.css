@@ -2240,3 +2240,113 @@ select {
   font-weight: 700;
   color: var(--ink-primary);
 }
+
+/* ---------- Burning Fuse Cord & Live Flying Sparks ---------- */
+
+.life-bar-track {
+  overflow: visible;
+}
+
+.life-bar-fill {
+  background-image:
+    repeating-linear-gradient(
+      -55deg,
+      rgba(255, 240, 200, 0.16) 0px,
+      rgba(255, 240, 200, 0.16) 3px,
+      transparent 3px,
+      transparent 7px
+    ),
+    linear-gradient(90deg, var(--brass-deep) 0%, var(--brass-bright) 100%);
+}
+
+.life-meter--draining .life-bar-fill {
+  background-image:
+    repeating-linear-gradient(
+      -55deg,
+      rgba(255, 232, 180, 0.24) 0px,
+      rgba(255, 232, 180, 0.24) 3px,
+      transparent 3px,
+      transparent 7px
+    ),
+    linear-gradient(90deg, #6e3b1b 0%, #c86428 70%, #ffae42 94%, #fff2c2 100%);
+  box-shadow: 0 0 10px rgba(255, 136, 48, 0.45);
+}
+
+.life-meter--stealth .life-bar-fill {
+  background-image: none;
+  background-color: #3d282a;
+  box-shadow: none;
+}
+
+.fuse-tip {
+  position: absolute;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  width: 0;
+  height: 0;
+  pointer-events: none;
+  z-index: 6;
+}
+
+.fuse-tip--ring {
+  z-index: 8;
+}
+
+.fuse-ember {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 12px;
+  height: 12px;
+  transform: translate(-50%, -50%);
+  border-radius: 50%;
+  background: radial-gradient(circle, #ffffff 0%, #ffe680 35%, #ff6a1a 72%, transparent 100%);
+  box-shadow:
+    0 0 10px #ffaa2b,
+    0 0 22px #ff4518;
+  animation: emberFlicker 0.14s ease-in-out infinite alternate;
+}
+
+.fuse-tip--stealth .fuse-ember {
+  width: 6px;
+  height: 6px;
+  background: radial-gradient(circle, #8a4a2b 0%, #4d1f18 70%, transparent 100%);
+  box-shadow: none;
+  animation: none;
+}
+
+.fuse-spark {
+  position: absolute;
+  left: 0;
+  top: 0;
+  border-radius: 50%;
+  background: radial-gradient(circle, #fffbe0 0%, #ffb733 55%, #ff4518 100%);
+  box-shadow: 0 0 6px #ff9124;
+  opacity: 0;
+  animation: fuseSparkFly 0.44s cubic-bezier(0.15, 0.65, 0.35, 1) infinite;
+}
+
+@keyframes emberFlicker {
+  0% {
+    transform: translate(-50%, -50%) scale(0.88);
+    opacity: 0.9;
+  }
+  100% {
+    transform: translate(-50%, -50%) scale(1.22);
+    opacity: 1;
+  }
+}
+
+@keyframes fuseSparkFly {
+  0% {
+    transform: translate(-50%, -50%) scale(1);
+    opacity: 1;
+  }
+  65% {
+    opacity: 0.9;
+  }
+  100% {
+    transform: translate(calc(-50% + var(--sp-dx, 16px)), calc(-50% + var(--sp-dy, -16px))) scale(0.15);
+    opacity: 0;
+  }
+}

@@ -22,6 +22,16 @@ interface PlayerGameViewProps {
 const RING_RADIUS = 152;
 const RING_CIRCUMFERENCE = 2 * Math.PI * RING_RADIUS;
 
+const FUSE_SPARKS = [
+  { id: 0, dx: '14px', dy: '-18px', delay: '0s', dur: '0.42s', size: 4 },
+  { id: 1, dx: '22px', dy: '-8px', delay: '0.08s', dur: '0.48s', size: 3 },
+  { id: 2, dx: '10px', dy: '16px', delay: '0.15s', dur: '0.38s', size: 3.5 },
+  { id: 3, dx: '-12px', dy: '-20px', delay: '0.22s', dur: '0.44s', size: 3 },
+  { id: 4, dx: '26px', dy: '6px', delay: '0.29s', dur: '0.52s', size: 2.5 },
+  { id: 5, dx: '-8px', dy: '18px', delay: '0.35s', dur: '0.4s', size: 3 },
+  { id: 6, dx: '18px', dy: '-14px', delay: '0.12s', dur: '0.34s', size: 2.5 },
+];
+
 export const PlayerGameView: React.FC<PlayerGameViewProps> = ({
   roomState,
   personal,
@@ -188,6 +198,12 @@ export const PlayerGameView: React.FC<PlayerGameViewProps> = ({
     lifeRatio > 0.5 ? 'high' : lifeRatio > 0.25 ? 'mid' : 'low';
   const ringDashOffset = RING_CIRCUMFERENCE * (1 - lifeRatio);
 
+  // Exact (x, y) tip of the receding circular fuse in 320x320 coordinate space
+  const tipAngle = -Math.PI / 2 + 2 * Math.PI * lifeRatio;
+  const tipLeftPct = ((160 + RING_RADIUS * Math.cos(tipAngle)) / 320) * 100;
+  const tipTopPct = ((160 + RING_RADIUS * Math.sin(tipAngle)) / 320) * 100;
+  const showFuseFire = isActivelyDraining && lifeRatio > 0.002;
+
   const isFinalRoundDone =
     roomState.phase === 'ROUND_RESULT' &&
     (roomState.currentRound >= roomState.config.totalRounds || roomState.eligiblePlayerCount === 0);
@@ -225,12 +241,12 @@ export const PlayerGameView: React.FC<PlayerGameViewProps> = ({
                   : 'var(--ink-muted)',
             }}
           >
-            {isActivelyDraining ? '● DRAINING' : `${Math.round(lifeRatio * 100)}%`}
+            {isActivelyDraining ? '● BURNING' : `${Math.round(lifeRatio * 100)}%`}
           </span>
         )}
       </div>
 
-      {/* Live Life Gauge Bar (shown whenever showOwnRemainingTime is ON, except during full ROUND_RESULT) */}
+      {/* Live Life Fuse Bar (shown whenever showOwnRemainingTime is ON, except during full ROUND_RESULT) */}
       {canShowLife && liveRemainingMs !== null && roomState.phase !== 'ROUND_RESULT' && (
         <section
           className={[
@@ -261,6 +277,32 @@ export const PlayerGameView: React.FC<PlayerGameViewProps> = ({
               className="life-bar-fill"
               style={{ width: `${(lifeRatio * 100).toFixed(2)}%` }}
             />
+            {showFuseFire && (
+              <div
+                className={`fuse-tip ${isStealthActive ? 'fuse-tip--stealth' : ''}`}
+                style={{ left: `${(lifeRatio * 100).toFixed(2)}%` }}
+                aria-hidden="true"
+              >
+                <span className="fuse-ember" />
+                {!isStealthActive &&
+                  FUSE_SPARKS.map((sp) => (
+                    <span
+                      key={sp.id}
+                      className="fuse-spark"
+                      style={
+                        {
+                          width: sp.size,
+                          height: sp.size,
+                          '--sp-dx': sp.dx,
+                          '--sp-dy': sp.dy,
+                          animationDelay: sp.delay,
+                          animationDuration: sp.dur,
+                        } as React.CSSProperties
+                      }
+                    />
+                  ))}
+              </div>
+            )}
           </div>
         </section>
       )}
@@ -302,7 +344,7 @@ export const PlayerGameView: React.FC<PlayerGameViewProps> = ({
               {isStealthActive
                 ? 'ステルスモード中'
                 : isActivelyDraining
-                  ? 'あなたのライフを削っています...'
+                  ? '導火線が燃えています...'
                   : 'オークション進行中'}
             </p>
           </>
@@ -321,33 +363,65 @@ export const PlayerGameView: React.FC<PlayerGameViewProps> = ({
         )}
       </section>
 
-      {/* Main Tactile Hold Medallion with Circular Draining Life Ring */}
+      {/* Main Tactile Hold Medallion with Circular Burning Fuse Ring */}
       {roomState.phase !== 'ROUND_RESULT' ? (
         <div className="hold-pad-wrap">
           <div className="hold-pad-ring-wrap">
             {canShowLife && (
-              <svg
-                className={[
-                  'hold-ring-svg',
-                  `hold-ring-svg--${lifeTier}`,
-                  isActivelyDraining ? 'hold-ring-svg--draining' : '',
-                  isStealthActive ? 'hold-ring-svg--stealth' : '',
-                ]
-                  .filter(Boolean)
-                  .join(' ')}
-                viewBox="0 0 320 320"
-                aria-hidden="true"
-              >
-                <circle className="hold-ring-track" cx="160" cy="160" r={RING_RADIUS} />
-                <circle
-                  className="hold-ring-progress"
-                  cx="160"
-                  cy="160"
-                  r={RING_RADIUS}
-                  strokeDasharray={RING_CIRCUMFERENCE}
-                  strokeDashoffset={ringDashOffset}
-                />
-              </svg>
+              <>
+                <svg
+                  className={[
+                    'hold-ring-svg',
+                    `hold-ring-svg--${lifeTier}`,
+                    isActivelyDraining ? 'hold-ring-svg--draining' : '',
+                    isStealthActive ? 'hold-ring-svg--stealth' : '',
+                  ]
+                    .filter(Boolean)
+                    .join(' ')}
+                  viewBox="0 0 320 320"
+                  aria-hidden="true"
+                >
+                  <circle className="hold-ring-track" cx="160" cy="160" r={RING_RADIUS} />
+                  <circle
+                    className="hold-ring-progress"
+                    cx="160"
+                    cy="160"
+                    r={RING_RADIUS}
+                    strokeDasharray={RING_CIRCUMFERENCE}
+                    strokeDashoffset={ringDashOffset}
+                  />
+                </svg>
+
+                {showFuseFire && (
+                  <div
+                    className={`fuse-tip fuse-tip--ring ${isStealthActive ? 'fuse-tip--stealth' : ''}`}
+                    style={{
+                      left: `${tipLeftPct.toFixed(2)}%`,
+                      top: `${tipTopPct.toFixed(2)}%`,
+                    }}
+                    aria-hidden="true"
+                  >
+                    <span className="fuse-ember" />
+                    {!isStealthActive &&
+                      FUSE_SPARKS.map((sp) => (
+                        <span
+                          key={sp.id}
+                          className="fuse-spark"
+                          style={
+                            {
+                              width: sp.size,
+                              height: sp.size,
+                              '--sp-dx': sp.dx,
+                              '--sp-dy': sp.dy,
+                              animationDelay: sp.delay,
+                              animationDuration: sp.dur,
+                            } as React.CSSProperties
+                          }
+                        />
+                      ))}
+                  </div>
+                )}
+              </>
             )}
 
             <button
