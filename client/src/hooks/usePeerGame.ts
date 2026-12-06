@@ -13,11 +13,16 @@ export interface SessionInfo {
   isHost: boolean;
 }
 
+interface StoredGuestSession extends SessionInfo {
+  savedAt: number;
+}
+
 type PeerMessageFromClient =
   | { type: 'room:join'; roomCode: string; playerName: string; token?: string }
   | { type: 'room:join_monitor'; roomCode: string }
   | { type: 'player:press'; roomCode: string }
-  | { type: 'player:release'; roomCode: string };
+  | { type: 'player:release'; roomCode: string }
+  | { type: 'ping'; ts: number };
 
 type PeerMessageFromHost =
   | {
@@ -33,26 +38,71 @@ type PeerMessageFromHost =
   | {
       type: 'sound:cue';
       cue: 'countdown_start' | 'bidding_start' | 'round_end_winner' | 'round_end_nobid' | 'game_over';
-    };
+    }
+  | { type: 'pong'; ts: number };
 
 const PEER_PREFIX = 'ta-dp2-';
 const HOST_LOCAL_ID = 'HOST_LOCAL';
+const STORAGE_KEY = 'time_auction_guest_session_v2';
+const SESSION_TTL_MS = 6 * 60 * 60 * 1000;
+
 const ICE_SERVERS: RTCIceServer[] = [
   { urls: 'stun:stun.l.google.com:19302' },
   { urls: 'stun:stun1.l.google.com:19302' },
   { urls: 'stun:stun2.l.google.com:19302' },
 ];
 
+function saveGuestSession(session: SessionInfo | null): void {
+  try {
+    if (!session || session.isHost) {
+      localStorage.removeItem(STORAGE_KEY);
+    } else {
+      const payload: StoredGuestSession = { ...session, savedAt: Date.now() };
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(payload));
+    }
+  } catch {
+    // ignore storage errors
+  }
+}
+
+function loadGuestSession(): SessionInfo | null {
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as StoredGuestSession;
+    if (!parsed.roomCode || Date.now() - parsed.savedAt > SESSION_TTL_MS) {
+      localStorage.removeItem(STORAGE_KEY);
+      return null;
+    }
+    return {
+      roomCode: parsed.roomCode,
+      role: parsed.role,
+      playerId: parsed.playerId,
+      playerName: parsed.playerName,
+      token: parsed.token,
+      isHost: false,
+    };
+  } catch {
+    return null;
+  }
+}
+
 export function usePeerGame(onSoundCue: (cue: SoundCue) => void) {
   const peerRef = useRef<Peer | null>(null);
   const gmRef = useRef<GameManager | null>(null);
   const hostConnsRef = useRef<Map<string, DataConnection>>(new Map());
   const clientConnRef = useRef<DataConnection | null>(null);
+  const reconnectTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const pingIntervalRef = useRef<ReturnType<typeof setInterval> | null>(null);
+  const lastPongAtRef = useRef<number>(Date.now());
+  const manualLeaveRef = useRef<boolean>(false);
+  const reconnectAttemptRef = useRef<number>(0);
 
   const [session, setSession] = useState<SessionInfo | null>(null);
   const [roomState, setRoomState] = useState<PublicRoomState | null>(null);
   const [personal, setPersonal] = useState<PersonalState | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [reconnecting, setReconnecting] = useState(false);
   const [clockOffsetMs, setClockOffsetMs] = useState(0);
 
   const onSoundCueRef = useRef(onSoundCue);
@@ -61,7 +111,19 @@ export function usePeerGame(onSoundCue: (cue: SoundCue) => void) {
   const sessionRef = useRef(session);
   sessionRef.current = session;
 
+  const clearTimers = useCallback(() => {
+    if (reconnectTimerRef.current) {
+      clearTimeout(reconnectTimerRef.current);
+      reconnectTimerRef.current = null;
+    }
+    if (pingIntervalRef.current) {
+      clearInterval(pingIntervalRef.current);
+      pingIntervalRef.current = null;
+    }
+  }, []);
+
   const cleanupPeer = useCallback(() => {
+    clearTimers();
     if (gmRef.current) {
       gmRef.current.destroy();
       gmRef.current = null;
@@ -92,7 +154,7 @@ export function usePeerGame(onSoundCue: (cue: SoundCue) => void) {
       }
       peerRef.current = null;
     }
-  }, []);
+  }, [clearTimers]);
 
   useEffect(() => {
     return () => {
@@ -137,8 +199,11 @@ export function usePeerGame(onSoundCue: (cue: SoundCue) => void) {
 
   const createRoom = useCallback(
     async (hostName: string, hostRole: 'player' | 'monitor', config: RoomConfig): Promise<boolean> => {
+      manualLeaveRef.current = false;
       cleanupPeer();
+      saveGuestSession(null);
       setError(null);
+      setReconnecting(false);
 
       try {
         const { peer, roomCode } = await openHostPeer();
@@ -149,7 +214,6 @@ export function usePeerGame(onSoundCue: (cue: SoundCue) => void) {
             const state = gm.getPublicState(code);
             if (!state) return;
 
-            // Update local host UI immediately
             setClockOffsetMs(0);
             setRoomState(state);
             const curSession = sessionRef.current;
@@ -158,7 +222,6 @@ export function usePeerGame(onSoundCue: (cue: SoundCue) => void) {
               if (p) setPersonal(p);
             }
 
-            // Broadcast public state to all connected peers
             for (const conn of hostConnsRef.current.values()) {
               if (conn.open) {
                 const msg: PeerMessageFromHost = { type: 'room:state', state };
@@ -166,7 +229,6 @@ export function usePeerGame(onSoundCue: (cue: SoundCue) => void) {
               }
             }
 
-            // Send personal state to each remote player
             for (const { playerId, socketId } of gm.getRoomPlayerSockets(code)) {
               if (socketId === HOST_LOCAL_ID) continue;
               const conn = hostConnsRef.current.get(socketId);
@@ -210,13 +272,19 @@ export function usePeerGame(onSoundCue: (cue: SoundCue) => void) {
           if (initialPersonal) setPersonal(initialPersonal);
         }
 
-        // Handle incoming peer connections from players & monitors
         peer.on('connection', (conn) => {
           hostConnsRef.current.set(conn.peer, conn);
 
           conn.on('data', (raw) => {
             const msg = raw as PeerMessageFromClient;
             if (!msg || typeof msg !== 'object') return;
+
+            if (msg.type === 'ping') {
+              if (conn.open) {
+                conn.send({ type: 'pong', ts: msg.ts } satisfies PeerMessageFromHost);
+              }
+              return;
+            }
 
             if (msg.type === 'room:join') {
               const res = gm.joinRoom(conn.peer, msg.roomCode, msg.playerName, msg.token);
@@ -271,13 +339,25 @@ export function usePeerGame(onSoundCue: (cue: SoundCue) => void) {
         });
 
         peer.on('disconnected', () => {
-          // Try reconnecting to signaling server without dropping existing WebRTC peers
-          try {
-            peer.reconnect();
-          } catch {
-            // ignore
+          if (!peer.destroyed) {
+            try {
+              peer.reconnect();
+            } catch {
+              // ignore
+            }
           }
         });
+
+        // Keep host signaling connection alive so reconnecting guests can always find it
+        pingIntervalRef.current = setInterval(() => {
+          if (peerRef.current && peerRef.current.disconnected && !peerRef.current.destroyed) {
+            try {
+              peerRef.current.reconnect();
+            } catch {
+              // ignore
+            }
+          }
+        }, 15000);
 
         return true;
       } catch {
@@ -289,14 +369,39 @@ export function usePeerGame(onSoundCue: (cue: SoundCue) => void) {
     [cleanupPeer, openHostPeer]
   );
 
+  // Ref for triggering automatic guest reconnection
+  const scheduleGuestReconnectRef = useRef<() => void>(() => {});
+
   const connectAsGuest = useCallback(
     (
       rawRoomCode: string,
       role: 'player' | 'monitor',
-      playerName: string
+      playerName: string,
+      existingToken?: string,
+      isAutoReconnect = false
     ): Promise<boolean> => {
-      cleanupPeer();
-      setError(null);
+      manualLeaveRef.current = false;
+      clearTimers();
+      if (clientConnRef.current) {
+        try {
+          clientConnRef.current.close();
+        } catch {
+          // ignore
+        }
+        clientConnRef.current = null;
+      }
+      if (peerRef.current) {
+        try {
+          peerRef.current.destroy();
+        } catch {
+          // ignore
+        }
+        peerRef.current = null;
+      }
+
+      if (!isAutoReconnect) {
+        setError(null);
+      }
       const roomCode = rawRoomCode.trim().toUpperCase();
 
       return new Promise((resolve) => {
@@ -306,15 +411,27 @@ export function usePeerGame(onSoundCue: (cue: SoundCue) => void) {
           settled = true;
           clearTimeout(timeoutId);
           if (!ok) {
-            cleanupPeer();
-            if (errMsg) setError(errMsg);
+            if (isAutoReconnect) {
+              // Keep session & retry automatically in background
+              scheduleGuestReconnectRef.current();
+            } else {
+              cleanupPeer();
+              if (errMsg) setError(errMsg);
+            }
+          } else {
+            reconnectAttemptRef.current = 0;
+            setReconnecting(false);
+            setError(null);
           }
           resolve(ok);
         };
 
         const timeoutId = setTimeout(() => {
-          finish(false, 'ホストに接続できませんでした。ルームコードとホスト端末の画面を確認してください。');
-        }, 12000);
+          finish(
+            false,
+            'ホストに接続できませんでした。ルームコードとホスト端末の画面を確認してください。'
+          );
+        }, isAutoReconnect ? 8000 : 12000);
 
         const peer = new Peer({
           config: { iceServers: ICE_SERVERS },
@@ -332,13 +449,16 @@ export function usePeerGame(onSoundCue: (cue: SoundCue) => void) {
         peer.once('open', () => {
           const conn = peer.connect(`${PEER_PREFIX}${roomCode}`, { reliable: true });
           clientConnRef.current = conn;
+          lastPongAtRef.current = Date.now();
 
           conn.on('open', () => {
+            lastPongAtRef.current = Date.now();
             if (role === 'player') {
               const req: PeerMessageFromClient = {
                 type: 'room:join',
                 roomCode,
                 playerName: playerName.trim(),
+                token: existingToken,
               };
               conn.send(req);
             } else {
@@ -353,9 +473,26 @@ export function usePeerGame(onSoundCue: (cue: SoundCue) => void) {
           conn.on('data', (raw) => {
             const msg = raw as PeerMessageFromHost;
             if (!msg || typeof msg !== 'object') return;
+            lastPongAtRef.current = Date.now();
+
+            if (msg.type === 'pong') return;
 
             if (msg.type === 'join_ack') {
               if (!msg.res.ok) {
+                // Hard rejection (e.g., room full or game already started with unknown name)
+                if (isAutoReconnect) {
+                  saveGuestSession(null);
+                  cleanupPeer();
+                  setSession(null);
+                  setRoomState(null);
+                  setPersonal(null);
+                  setReconnecting(false);
+                  setError(msg.res.error);
+                  settled = true;
+                  clearTimeout(timeoutId);
+                  resolve(false);
+                  return;
+                }
                 finish(false, msg.res.error);
                 return;
               }
@@ -369,6 +506,32 @@ export function usePeerGame(onSoundCue: (cue: SoundCue) => void) {
               };
               sessionRef.current = nextSession;
               setSession(nextSession);
+              saveGuestSession(nextSession);
+
+              // Start 5-second keepalive ping to prevent mobile NAT timeouts & detect silent drops
+              if (pingIntervalRef.current) clearInterval(pingIntervalRef.current);
+              pingIntervalRef.current = setInterval(() => {
+                if (manualLeaveRef.current) return;
+                const activeConn = clientConnRef.current;
+                if (!activeConn || !activeConn.open) {
+                  scheduleGuestReconnectRef.current();
+                  return;
+                }
+                // If no pong/data received for >12s while visible, trigger reconnect
+                if (
+                  document.visibilityState === 'visible' &&
+                  Date.now() - lastPongAtRef.current > 12000
+                ) {
+                  scheduleGuestReconnectRef.current();
+                  return;
+                }
+                try {
+                  activeConn.send({ type: 'ping', ts: Date.now() } satisfies PeerMessageFromClient);
+                } catch {
+                  scheduleGuestReconnectRef.current();
+                }
+              }, 5000);
+
               finish(true);
             } else if (msg.type === 'room:state') {
               setClockOffsetMs(msg.state.serverNow - Date.now());
@@ -378,10 +541,13 @@ export function usePeerGame(onSoundCue: (cue: SoundCue) => void) {
             } else if (msg.type === 'room:error') {
               setError(msg.message);
             } else if (msg.type === 'room:kicked') {
+              manualLeaveRef.current = true;
+              saveGuestSession(null);
               cleanupPeer();
               setSession(null);
               setRoomState(null);
               setPersonal(null);
+              setReconnecting(false);
               setError('ホストによりルームから退出させられました。');
             } else if (msg.type === 'sound:cue') {
               onSoundCueRef.current(msg.cue);
@@ -389,27 +555,129 @@ export function usePeerGame(onSoundCue: (cue: SoundCue) => void) {
           });
 
           conn.on('close', () => {
+            if (manualLeaveRef.current) return;
             if (!settled) {
               finish(false, 'ホストとの接続が切断されました。');
             } else {
-              cleanupPeer();
-              setSession(null);
-              setRoomState(null);
-              setPersonal(null);
-              setError('ホストがルームを終了したため接続が切れました。');
+              // Seamless auto-reconnect instead of kicking player back to Home!
+              setReconnecting(true);
+              scheduleGuestReconnectRef.current();
             }
           });
 
           conn.on('error', () => {
+            if (manualLeaveRef.current) return;
             if (!settled) {
               finish(false, 'ホストへの接続に失敗しました。');
+            } else {
+              setReconnecting(true);
+              scheduleGuestReconnectRef.current();
             }
           });
         });
       });
     },
-    [cleanupPeer]
+    [clearTimers, cleanupPeer]
   );
+
+  // Wire up exponential-backoff guest auto-reconnection
+  scheduleGuestReconnectRef.current = () => {
+    const cur = sessionRef.current;
+    if (!cur || cur.isHost || manualLeaveRef.current) return;
+    if (reconnectTimerRef.current) return; // already scheduled
+
+    setReconnecting(true);
+    const attempt = reconnectAttemptRef.current;
+    if (attempt >= 12) {
+      setReconnecting(false);
+      setError('接続が切れたまま復帰できませんでした。上の「今すぐ再接続」または再参加をお試しください。');
+      return;
+    }
+
+    const delayMs = Math.min(4000, 800 + attempt * 600);
+    reconnectAttemptRef.current = attempt + 1;
+
+    reconnectTimerRef.current = setTimeout(() => {
+      reconnectTimerRef.current = null;
+      const latest = sessionRef.current;
+      if (!latest || latest.isHost || manualLeaveRef.current) return;
+      connectAsGuest(latest.roomCode, latest.role, latest.playerName, latest.token, true);
+    }, delayMs);
+  };
+
+  const retryReconnectNow = useCallback(() => {
+    const cur = sessionRef.current;
+    if (!cur || cur.isHost) return;
+    clearTimers();
+    reconnectAttemptRef.current = 0;
+    setReconnecting(true);
+    setError(null);
+    connectAsGuest(cur.roomCode, cur.role, cur.playerName, cur.token, true);
+  }, [clearTimers, connectAsGuest]);
+
+  // Immediately reconnect when returning from another app / unlocking smartphone!
+  useEffect(() => {
+    const handleVisibilityOrOnline = () => {
+      if (document.visibilityState !== 'visible') return;
+      const cur = sessionRef.current;
+      if (!cur) return;
+
+      if (cur.isHost) {
+        if (peerRef.current && peerRef.current.disconnected && !peerRef.current.destroyed) {
+          try {
+            peerRef.current.reconnect();
+          } catch {
+            // ignore
+          }
+        }
+        return;
+      }
+
+      // Guest returned to app: check if connection dropped while backgrounded
+      const conn = clientConnRef.current;
+      const stale = Date.now() - lastPongAtRef.current > 8000;
+      if (!conn || !conn.open || stale) {
+        clearTimers();
+        reconnectAttemptRef.current = 0;
+        setReconnecting(true);
+        connectAsGuest(cur.roomCode, cur.role, cur.playerName, cur.token, true);
+      } else {
+        try {
+          conn.send({ type: 'ping', ts: Date.now() } satisfies PeerMessageFromClient);
+        } catch {
+          clearTimers();
+          reconnectAttemptRef.current = 0;
+          setReconnecting(true);
+          connectAsGuest(cur.roomCode, cur.role, cur.playerName, cur.token, true);
+        }
+      }
+    };
+
+    document.addEventListener('visibilitychange', handleVisibilityOrOnline);
+    window.addEventListener('online', handleVisibilityOrOnline);
+    return () => {
+      document.removeEventListener('visibilitychange', handleVisibilityOrOnline);
+      window.removeEventListener('online', handleVisibilityOrOnline);
+    };
+  }, [clearTimers, connectAsGuest]);
+
+  // Auto-restore guest session on full page reload (e.g., if iOS Safari purged the tab in background)
+  const restoredOnMountRef = useRef(false);
+  useEffect(() => {
+    if (restoredOnMountRef.current) return;
+    restoredOnMountRef.current = true;
+    const saved = loadGuestSession();
+    if (!saved) return;
+    // Don't hijack if user explicitly opened a different ?join= or ?board= URL
+    const params = new URLSearchParams(window.location.search);
+    const urlCode = (params.get('join') || params.get('board') || '').toUpperCase();
+    if (urlCode && urlCode !== saved.roomCode) return;
+
+    sessionRef.current = saved;
+    setSession(saved);
+    setReconnecting(true);
+    connectAsGuest(saved.roomCode, saved.role, saved.playerName, saved.token, true);
+  }, [connectAsGuest]);
 
   const joinRoom = useCallback(
     (roomCode: string, playerName: string) => connectAsGuest(roomCode, 'player', playerName),
@@ -422,11 +690,14 @@ export function usePeerGame(onSoundCue: (cue: SoundCue) => void) {
   );
 
   const leaveRoom = useCallback(() => {
+    manualLeaveRef.current = true;
+    saveGuestSession(null);
     cleanupPeer();
     sessionRef.current = null;
     setSession(null);
     setRoomState(null);
     setPersonal(null);
+    setReconnecting(false);
     setError(null);
     if (window.location.search) {
       window.history.replaceState({}, '', window.location.pathname);
@@ -514,6 +785,8 @@ export function usePeerGame(onSoundCue: (cue: SoundCue) => void) {
 
   return {
     connected: true,
+    reconnecting,
+    retryReconnectNow,
     session,
     roomState,
     personal,

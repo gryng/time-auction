@@ -235,7 +235,27 @@ export class GameManager {
       }
     }
 
+    // Fallback: if game already started, allow reclaiming a disconnected player's seat by exact name
+    const cleanName = playerName.trim().slice(0, 16);
     if (room.phase !== 'LOBBY') {
+      const disconnectedMatch = room.players.find((p) => !p.connected && p.name === cleanName);
+      if (disconnectedMatch) {
+        disconnectedMatch.socketId = socketId;
+        disconnectedMatch.connected = true;
+        this.socketToRoom.set(socketId, {
+          roomCode,
+          playerId: disconnectedMatch.id,
+          isMonitor: false,
+        });
+        room.lastActivityAt = this.nowFn();
+        this.callbacks.onRoomUpdate(roomCode);
+        return {
+          ok: true,
+          roomCode,
+          playerId: disconnectedMatch.id,
+          token: disconnectedMatch.token,
+        };
+      }
       return { ok: false, error: 'ゲームはすでに開始されています。観戦モニターとして参加できます。' };
     }
 
@@ -243,7 +263,6 @@ export class GameManager {
       return { ok: false, error: 'ルームが満員です（最大12人）。' };
     }
 
-    const cleanName = playerName.trim().slice(0, 16);
     if (!cleanName) {
       return { ok: false, error: 'プレイヤー名を入力してください。' };
     }

@@ -355,17 +355,51 @@ export const App: React.FC = () => {
         </div>
       )}
 
+      {game.reconnecting && (
+        <div style={{ maxWidth: 560, width: '100%', margin: '12px auto 0', padding: '0 16px' }}>
+          <div
+            className="error-banner"
+            style={{
+              background: 'rgba(206, 169, 108, 0.14)',
+              borderColor: 'var(--border-brass)',
+              color: 'var(--brass-bright)',
+            }}
+            role="status"
+          >
+            <span>ホストへ再接続しています...</span>
+            <button
+              type="button"
+              className="btn btn-sm btn-secondary"
+              onClick={game.retryReconnectNow}
+            >
+              今すぐ再接続
+            </button>
+          </div>
+        </div>
+      )}
+
       {game.error && (
         <div style={{ maxWidth: 560, width: '100%', margin: '12px auto 0', padding: '0 16px' }}>
           <div className="error-banner" role="alert">
             <span>{game.error}</span>
-            <button
-              type="button"
-              className="btn btn-sm btn-secondary"
-              onClick={() => game.setError(null)}
-            >
-              閉じる
-            </button>
+            <div style={{ display: 'flex', gap: 6 }}>
+              {game.session && !game.session.isHost && (
+                <button
+                  type="button"
+                  className="btn btn-sm btn-primary"
+                  onClick={game.retryReconnectNow}
+                >
+                  再接続
+                </button>
+              )}
+              <button
+                type="button"
+                className="btn btn-sm btn-secondary"
+                onClick={() => game.setError(null)}
+              >
+                閉じる
+              </button>
+            </div>
           </div>
         </div>
       )}
