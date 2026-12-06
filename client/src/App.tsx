@@ -26,6 +26,8 @@ export const App: React.FC = () => {
   const sound = useSound(initialParams.autoBoard);
 
   const handleSoundCue = (cue: SoundCue) => {
+    // RoundResultReveal plays suspense -> winner/nobid -> score_up in sync with the animation
+    if (cue === 'round_end_winner' || cue === 'round_end_nobid') return;
     sound.play(cue);
   };
 

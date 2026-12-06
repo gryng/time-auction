@@ -2,6 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { PublicRoomState } from '../../../shared/types';
 import { SoundCue } from '../hooks/useSound';
 import { formatMs } from '../utils/format';
+import { RoundResultReveal } from './RoundResultReveal';
 
 interface BoardMonitorViewProps {
   roomState: PublicRoomState;
@@ -110,36 +111,11 @@ export const BoardMonitorView: React.FC<BoardMonitorViewProps> = ({
 
         {roomState.phase === 'ROUND_RESULT' && roomState.lastRoundResult && (
           <>
-            {roomState.lastRoundResult.outcome === 'WINNER' ? (
-              <>
-                <span className="hero-eyebrow">AUCTION WINNER</span>
-                <div className="board-winner-name">{roomState.lastRoundResult.winnerName}</div>
-                {roomState.lastRoundResult.winningBidMs !== null && (
-                  <div className="mono" style={{ fontSize: '2rem', color: 'var(--ink-primary)' }}>
-                    {formatMs(roomState.lastRoundResult.winningBidMs, roomState.config.tiePrecisionMs)}
-                  </div>
-                )}
-              </>
-            ) : roomState.lastRoundResult.outcome === 'TIE' ? (
-              <>
-                <span className="hero-eyebrow">NO BADGE AWARDED</span>
-                <div className="board-winner-name" style={{ color: 'var(--ink-primary)' }}>
-                  同点流札（{roomState.lastRoundResult.tiedCount}名同率）
-                </div>
-                {roomState.lastRoundResult.winningBidMs !== null && (
-                  <div className="mono" style={{ fontSize: '1.6rem', color: 'var(--ink-secondary)' }}>
-                    {formatMs(roomState.lastRoundResult.winningBidMs, roomState.config.tiePrecisionMs)}
-                  </div>
-                )}
-              </>
-            ) : (
-              <>
-                <span className="hero-eyebrow">NO BIDS</span>
-                <div className="board-winner-name" style={{ color: 'var(--ink-secondary)' }}>
-                  入札なし（流札）
-                </div>
-              </>
-            )}
+            <RoundResultReveal
+              roomState={roomState}
+              variant="board"
+              onPlaySound={onPlaySound}
+            />
 
             {isHost && (
               <button
@@ -156,38 +132,40 @@ export const BoardMonitorView: React.FC<BoardMonitorViewProps> = ({
         )}
       </section>
 
-      {/* Player Badges Grid */}
-      <section className="board-players-grid" aria-label="プレイヤー獲得バッジ一覧">
-        {roomState.players.map((p) => (
-          <div
-            key={p.id}
-            className={[
-              'board-player-card',
-              roomState.phase === 'READY' && p.isReadyHolding ? 'board-player-card--ready' : '',
-              p.isExhausted ? 'board-player-card--exhausted' : '',
-            ]
-              .filter(Boolean)
-              .join(' ')}
-          >
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 6 }}>
-              <span className="board-player-name">{p.name}</span>
-              {roomState.phase === 'READY' && !p.isExhausted && (
-                <span className="tag" style={{ opacity: p.isReadyHolding ? 1 : 0.3 }}>
-                  {p.isReadyHolding ? 'READY' : 'WAIT'}
-                </span>
-              )}
-              {p.isExhausted && <span className="tag tag--crimson">TIME 0</span>}
+      {/* Player Badges Grid (hidden during ROUND_RESULT to avoid spoiling the dramatic reveal) */}
+      {roomState.phase !== 'ROUND_RESULT' && (
+        <section className="board-players-grid" aria-label="プレイヤー獲得バッジ一覧">
+          {roomState.players.map((p) => (
+            <div
+              key={p.id}
+              className={[
+                'board-player-card',
+                roomState.phase === 'READY' && p.isReadyHolding ? 'board-player-card--ready' : '',
+                p.isExhausted ? 'board-player-card--exhausted' : '',
+              ]
+                .filter(Boolean)
+                .join(' ')}
+            >
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 6 }}>
+                <span className="board-player-name">{p.name}</span>
+                {roomState.phase === 'READY' && !p.isExhausted && (
+                  <span className="tag" style={{ opacity: p.isReadyHolding ? 1 : 0.3 }}>
+                    {p.isReadyHolding ? 'READY' : 'WAIT'}
+                  </span>
+                )}
+                {p.isExhausted && <span className="tag tag--crimson">TIME 0</span>}
+              </div>
+              <div className="board-badges-row">
+                <span style={{ fontSize: '0.78rem', color: 'var(--ink-muted)' }}>BADGES</span>
+                <span className="board-badge-count">{p.badges}</span>
+              </div>
             </div>
-            <div className="board-badges-row">
-              <span style={{ fontSize: '0.78rem', color: 'var(--ink-muted)' }}>BADGES</span>
-              <span className="board-badge-count">{p.badges}</span>
-            </div>
-          </div>
-        ))}
-      </section>
+          ))}
+        </section>
+      )}
 
-      {/* Recent Round History Strip */}
-      {roomState.roundHistory.length > 0 && (
+      {/* Recent Round History Strip (hidden during ROUND_RESULT to avoid spoiling the reveal) */}
+      {roomState.phase !== 'ROUND_RESULT' && roomState.roundHistory.length > 0 && (
         <section className="panel" style={{ padding: '14px 18px' }}>
           <div className="panel-header" style={{ marginBottom: 10 }}>
             <h2 className="panel-title">ラウンド履歴</h2>

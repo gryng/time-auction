@@ -2,6 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { PersonalState, PublicRoomState } from '../../../shared/types';
 import { SoundCue } from '../hooks/useSound';
 import { formatMs } from '../utils/format';
+import { RoundResultReveal } from './RoundResultReveal';
 
 interface PlayerGameViewProps {
   roomState: PublicRoomState;
@@ -222,53 +223,13 @@ export const PlayerGameView: React.FC<PlayerGameViewProps> = ({
         )}
 
         {roomState.phase === 'ROUND_RESULT' && roomState.lastRoundResult && (
-          <div className="panel" style={{ textAlign: 'center', marginTop: 6 }}>
-            <span className="hero-eyebrow">ROUND {roomState.lastRoundResult.round} RESULT</span>
-            {roomState.lastRoundResult.outcome === 'WINNER' ? (
-              <>
-                <div
-                  style={{
-                    fontSize: '1.8rem',
-                    fontWeight: 700,
-                    color: 'var(--brass-bright)',
-                    marginTop: 8,
-                  }}
-                >
-                  {roomState.lastRoundResult.winnerName} 落札！
-                </div>
-                {roomState.lastRoundResult.winningBidMs !== null && (
-                  <div className="mono" style={{ fontSize: '1.15rem', marginTop: 6, color: 'var(--ink-primary)' }}>
-                    落札時間：{formatMs(roomState.lastRoundResult.winningBidMs, roomState.config.tiePrecisionMs)}
-                  </div>
-                )}
-              </>
-            ) : roomState.lastRoundResult.outcome === 'TIE' ? (
-              <>
-                <div style={{ fontSize: '1.5rem', fontWeight: 700, marginTop: 8, color: 'var(--ink-primary)' }}>
-                  同点流札（{roomState.lastRoundResult.tiedCount}名同率）
-                </div>
-                <p className="field-hint" style={{ marginTop: 6 }}>
-                  バッジ獲得者なし（入札時間は消費されます）
-                </p>
-              </>
-            ) : (
-              <>
-                <div style={{ fontSize: '1.5rem', fontWeight: 700, marginTop: 8, color: 'var(--ink-secondary)' }}>
-                  入札なし（流札）
-                </div>
-                <p className="field-hint" style={{ marginTop: 6 }}>
-                  このラウンドのバッジ獲得者はいません
-                </p>
-              </>
-            )}
-
-            <div className="divider" style={{ margin: '14px 0' }} />
-            <p className="mono" style={{ fontSize: '0.84rem', color: 'var(--ink-secondary)' }}>
-              あなたの入札：
-              {personal?.lastRoundMyBidMs !== null && personal?.lastRoundMyBidMs !== undefined
-                ? formatMs(personal.lastRoundMyBidMs, roomState.config.tiePrecisionMs)
-                : '不参加（0秒消費）'}
-            </p>
+          <div className="panel" style={{ marginTop: 6 }}>
+            <RoundResultReveal
+              roomState={roomState}
+              personal={personal}
+              variant="mobile"
+              onPlaySound={onPlaySound}
+            />
           </div>
         )}
       </section>
@@ -360,8 +321,8 @@ export const PlayerGameView: React.FC<PlayerGameViewProps> = ({
         </button>
       )}
 
-      {/* Compact Badge Standings (dimmed in stealth mode) */}
-      {!isStealthActive && (
+      {/* Compact Badge Standings (hidden during stealth mode and during full ROUND_RESULT ranking) */}
+      {!isStealthActive && roomState.phase !== 'ROUND_RESULT' && (
         <div className="score-mini-bar" aria-label="現在の獲得バッジ数">
           {roomState.players.map((p) => (
             <div

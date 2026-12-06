@@ -4,6 +4,8 @@ export type SoundCue =
   | 'countdown_tick'
   | 'countdown_start'
   | 'bidding_start'
+  | 'reveal_suspense'
+  | 'score_up'
   | 'round_end_winner'
   | 'round_end_nobid'
   | 'game_over'
@@ -73,6 +75,18 @@ export function useSound(defaultEnabled: boolean) {
           tone(220, 0, 0.55, 'sawtooth', 0.11);
           tone(440, 0, 0.65, 'triangle', 0.16);
           tone(659.25, 0.03, 0.6, 'sine', 0.1);
+          break;
+        case 'reveal_suspense':
+          // Taut low-end double heartbeat before winner reveal
+          tone(98, 0, 0.28, 'triangle', 0.2);
+          tone(146.83, 0.04, 0.26, 'sine', 0.08);
+          tone(110, 0.45, 0.35, 'triangle', 0.22);
+          tone(164.81, 0.48, 0.35, 'sine', 0.09);
+          break;
+        case 'score_up':
+          // Crisp +1 count-up chime
+          tone(587.33, 0, 0.12, 'triangle', 0.14);
+          tone(880, 0.09, 0.32, 'sine', 0.16);
           break;
         case 'round_end_winner':
           // Gavel impact + warm brass fifth
