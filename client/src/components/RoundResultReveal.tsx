@@ -151,47 +151,32 @@ export const RoundResultReveal: React.FC<RoundResultRevealProps> = ({
       const speakWinnerSequence = async () => {
         if (result.outcome === 'WINNER' && result.winnerName) {
           const isAsciiName = /^[\x20-\x7E]+$/.test(result.winnerName);
-          if (isAsciiName) {
-            await Promise.resolve(
-              onSpeak?.(
-                `The winner of round ${result.round} is, ${result.winnerName}. One victory badge awarded.`,
-                { lang: 'en-US', maxWaitMs: 4800 }
-              )
-            );
-          } else {
-            await Promise.resolve(
-              onSpeak?.(`The winner of round ${result.round} is.`, {
-                lang: 'en-US',
-                maxWaitMs: 2600,
-              })
-            );
-            if (cancelled) return;
-            await Promise.resolve(
-              onSpeak?.(result.winnerName, {
-                lang: 'ja-JP',
-                interrupt: false,
-                pitch: 0.62,
-                maxWaitMs: 2200,
-              })
-            );
-            if (cancelled) return;
-            await Promise.resolve(
-              onSpeak?.('One victory badge awarded.', {
-                lang: 'en-US',
-                interrupt: false,
-                maxWaitMs: 2600,
-              })
-            );
-          }
+          await Promise.resolve(
+            onSpeak?.('Winner.', {
+              lang: 'en-US',
+              maxWaitMs: 1800,
+            })
+          );
+          if (cancelled) return;
+          await waitMs(500);
+          if (cancelled) return;
+          await Promise.resolve(
+            onSpeak?.(result.winnerName, {
+              lang: isAsciiName ? 'en-US' : 'ja-JP',
+              interrupt: false,
+              pitch: isAsciiName ? undefined : 0.62,
+              maxWaitMs: 2200,
+            })
+          );
         } else if (result.outcome === 'TIE') {
           await Promise.resolve(
             onSpeak?.('A tie. No victory badge awarded.', { lang: 'en-US', maxWaitMs: 3200 })
           );
         } else {
           await Promise.resolve(
-            onSpeak?.('No bids. This round ends without a winner.', {
+            onSpeak?.('No bids.', {
               lang: 'en-US',
-              maxWaitMs: 3400,
+              maxWaitMs: 2000,
             })
           );
         }
