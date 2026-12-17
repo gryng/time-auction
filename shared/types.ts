@@ -53,8 +53,8 @@ export const PRESET_CONFIGS: Record<Exclude<PresetId, 'custom'>, RoomConfig> = {
   },
   quick: {
     preset: 'quick',
-    initialTimeSec: 180,
-    totalRounds: 9,
+    initialTimeSec: 300,
+    totalRounds: 11,
     countdownSec: 3,
     showOwnRemainingTime: true,
     showWinningBidTime: true,

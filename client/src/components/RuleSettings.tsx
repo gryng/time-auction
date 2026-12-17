@@ -53,7 +53,7 @@ export const RuleSettings: React.FC<RuleSettingsProps> = ({ config, onChange, di
             disabled={disabled}
           >
             <span className="preset-name">サクッと</span>
-            <span className="preset-meta">3分 / 9R</span>
+            <span className="preset-meta">5分 / 11R</span>
           </button>
           <button
             type="button"
