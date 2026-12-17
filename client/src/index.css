@@ -860,6 +860,11 @@ select {
   width: 100%;
   margin: 0 auto;
   padding: 14px 16px 26px;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+  -webkit-tap-highlight-color: transparent;
+  touch-action: manipulation;
 }
 
 .round-strip {
@@ -933,6 +938,7 @@ select {
   align-items: center;
   justify-content: center;
   min-height: 270px;
+  touch-action: none;
 }
 
 .hold-pad {
@@ -2972,5 +2978,33 @@ select {
   }
   50% {
     opacity: 0.9;
+  }
+}
+
+/* ---------- 10-Second Milestone Tactile Ripple ---------- */
+
+.hold-milestone-ripple {
+  position: absolute;
+  inset: -4px;
+  border-radius: 50%;
+  border: 2px solid rgba(255, 174, 66, 0.72);
+  pointer-events: none;
+  z-index: 5;
+  animation: milestoneRippleOut 0.65s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+.hold-milestone-ripple--stealth {
+  border-width: 1px;
+  border-color: rgba(150, 96, 60, 0.28);
+}
+
+@keyframes milestoneRippleOut {
+  0% {
+    transform: scale(0.96);
+    opacity: 0.9;
+  }
+  100% {
+    transform: scale(1.18);
+    opacity: 0;
   }
 }

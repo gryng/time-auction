@@ -46,8 +46,9 @@ export const PlayerGameView: React.FC<PlayerGameViewProps> = ({
 }) => {
   const [displayMs, setDisplayMs] = useState(0);
   const [localPressed, setLocalPressed] = useState(false);
+  const [milestonePulseKey, setMilestonePulseKey] = useState(0);
   const lastCountdownSecRef = useRef<number | null>(null);
-  const lastDrainPulseSecRef = useRef<number>(0);
+  const lastDrainStepRef = useRef<number>(0);
   const activePointerIdRef = useRef<number | null>(null);
 
   const isStealthActive =
@@ -58,7 +59,8 @@ export const PlayerGameView: React.FC<PlayerGameViewProps> = ({
     if (roomState.phase === 'READY' || roomState.phase === 'ROUND_RESULT') {
       setLocalPressed(false);
       activePointerIdRef.current = null;
-      lastDrainPulseSecRef.current = 0;
+      lastDrainStepRef.current = 0;
+      setMilestonePulseKey(0);
     }
   }, [roomState.phase, roomState.currentRound]);
 
@@ -105,15 +107,36 @@ export const PlayerGameView: React.FC<PlayerGameViewProps> = ({
     return () => cancelAnimationFrame(rafId);
   }, [roomState.phase, roomState.countdownEndAt, roomState.biddingStartedAt, clockOffsetMs, onPlaySound]);
 
-  // Subtle 1-second haptic heartbeat while actively burning life
+  // Gentle "コツン" haptic + visual pulse every 10 seconds while actively bidding
   useEffect(() => {
     if (!isActivelyDraining) return;
-    const secFloor = Math.floor(displayMs / 1000);
-    if (secFloor > 0 && secFloor !== lastDrainPulseSecRef.current) {
-      lastDrainPulseSecRef.current = secFloor;
-      navigator.vibrate?.(10);
+    const step = Math.floor(displayMs / 10000);
+    if (step > 0 && step !== lastDrainStepRef.current) {
+      lastDrainStepRef.current = step;
+      if (step % 6 === 0) {
+        // Every 1 minute: crisp subtle double tap
+        navigator.vibrate?.([14, 55, 14]);
+      } else {
+        // Every 10 seconds: gentle single tap
+        navigator.vibrate?.(12);
+      }
+      setMilestonePulseKey((k) => k + 1);
     }
   }, [isActivelyDraining, displayMs]);
+
+  // Block browser long-press context menu, text selection, and pinch-zoom during active round phases
+  useEffect(() => {
+    if (roomState.phase === 'ROUND_RESULT') return;
+    const prevent = (e: Event) => e.preventDefault();
+    document.addEventListener('contextmenu', prevent);
+    document.addEventListener('selectstart', prevent);
+    document.addEventListener('gesturestart', prevent);
+    return () => {
+      document.removeEventListener('contextmenu', prevent);
+      document.removeEventListener('selectstart', prevent);
+      document.removeEventListener('gesturestart', prevent);
+    };
+  }, [roomState.phase]);
 
   // Keyboard Spacebar support for desktop play/testing
   useEffect(() => {
@@ -422,6 +445,14 @@ export const PlayerGameView: React.FC<PlayerGameViewProps> = ({
                   </div>
                 )}
               </>
+            )}
+
+            {milestonePulseKey > 0 && isActivelyDraining && (
+              <span
+                key={milestonePulseKey}
+                className={`hold-milestone-ripple ${isStealthActive ? 'hold-milestone-ripple--stealth' : ''}`}
+                aria-hidden="true"
+              />
             )}
 
             <button
