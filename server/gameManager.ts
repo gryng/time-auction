@@ -138,7 +138,7 @@ function sanitizeConfig(input: RoomConfig): RoomConfig {
   const initialTimeSec = Math.max(10, Math.min(3600, Math.round(input.initialTimeSec || 600)));
   const totalRounds = Math.max(1, Math.min(30, Math.round(input.totalRounds || 19)));
   const countdownSec = Math.max(1, Math.min(15, Math.round(input.countdownSec || 5)));
-  const autoAdvanceSec = Math.max(2, Math.min(30, Math.round(input.autoAdvanceSec || 6)));
+  const autoAdvanceSec = Math.max(8, Math.min(30, Math.round(input.autoAdvanceSec || 12)));
   const tiePrecisionMs: 10 | 100 | 1000 =
     input.tiePrecisionMs === 10 || input.tiePrecisionMs === 1000 ? input.tiePrecisionMs : 100;
 
@@ -487,6 +487,7 @@ export class GameManager {
     this.clearAutoAdvance(room);
     room.phase = 'LOBBY';
     room.currentRound = 0;
+    room.roundBadgeDeck = [];
     room.countdownEndAt = null;
     room.biddingStartedAt = null;
     room.lastRoundResult = null;

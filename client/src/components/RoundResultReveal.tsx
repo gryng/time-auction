@@ -137,11 +137,13 @@ export const RoundResultReveal: React.FC<RoundResultRevealProps> = ({
       ]);
       if (cancelled) return;
 
-      // Stage 0.5: Heart-pounding suspense buildup (~2.8s) + breathless pause
-      setStage('SUSPENSE');
-      onPlaySound('reveal_drumroll');
-      await waitMs(2850);
-      if (cancelled) return;
+      // Stage 0.5: Heart-pounding suspense buildup (~2.8s) for WINNER/TIE (skip when nobody bid)
+      if (result.outcome !== 'NO_BID') {
+        setStage('SUSPENSE');
+        onPlaySound('reveal_drumroll');
+        await waitMs(2850);
+        if (cancelled) return;
+      }
 
       // Stage 1: Winner Reveal (勝者 ◯◯)
       setStage('WINNER');

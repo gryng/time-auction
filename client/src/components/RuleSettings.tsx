@@ -198,12 +198,13 @@ export const RuleSettings: React.FC<RuleSettingsProps> = ({ config, onChange, di
                   id="cfg-auto-delay"
                   className="text-input mono"
                   type="number"
-                  min={2}
+                  min={8}
                   max={30}
                   value={config.autoAdvanceSec}
                   disabled={disabled}
                   onChange={(e) => patch({ autoAdvanceSec: Number(e.target.value) })}
                 />
+                <span className="field-hint">演出時間（約7秒）を含む待機時間</span>
               </label>
             )}
           </div>

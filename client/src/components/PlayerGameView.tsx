@@ -138,7 +138,29 @@ export const PlayerGameView: React.FC<PlayerGameViewProps> = ({
     };
   }, [roomState.phase]);
 
-  // Keyboard Spacebar support for desktop play/testing
+  // Reset stuck pointer capture if phone switches apps or receives a call/notification mid-hold
+  useEffect(() => {
+    const resetStuckPointer = () => {
+      if (activePointerIdRef.current !== null || localPressed) {
+        activePointerIdRef.current = null;
+        setLocalPressed(false);
+        if (roomState.phase === 'READY' || roomState.phase === 'COUNTDOWN') {
+          onRelease();
+        }
+      }
+    };
+    const onVis = () => {
+      if (document.visibilityState === 'hidden') resetStuckPointer();
+    };
+    window.addEventListener('blur', resetStuckPointer);
+    document.addEventListener('visibilitychange', onVis);
+    return () => {
+      window.removeEventListener('blur', resetStuckPointer);
+      document.removeEventListener('visibilitychange', onVis);
+    };
+  }, [localPressed, roomState.phase, onRelease]);
+
+  // Keyboard Spacebar support for desktop play/testing (ignored while modal dialog is open)
   useEffect(() => {
     const canHold =
       !personal?.isExhausted &&
@@ -147,6 +169,7 @@ export const PlayerGameView: React.FC<PlayerGameViewProps> = ({
         (roomState.phase === 'BIDDING' && !personal?.hasReleasedThisRound));
 
     const handleKeyDown = (e: KeyboardEvent) => {
+      if (document.querySelector('[role="dialog"]')) return;
       if (e.code === 'Space' && !e.repeat && canHold) {
         e.preventDefault();
         if (!localPressed) {
@@ -158,8 +181,8 @@ export const PlayerGameView: React.FC<PlayerGameViewProps> = ({
 
     const handleKeyUp = (e: KeyboardEvent) => {
       if (e.code === 'Space') {
-        e.preventDefault();
         if (localPressed) {
+          e.preventDefault();
           setLocalPressed(false);
           onRelease();
         }

@@ -211,6 +211,11 @@ export const BoardMonitorView: React.FC<BoardMonitorViewProps> = ({
               >
                 <div className="mono" style={{ fontSize: '0.7rem', color: 'var(--ink-muted)' }}>
                   R{h.round}
+                  {h.badgeValue > 1 && (
+                    <span style={{ color: 'var(--brass-bright)', marginLeft: 4, fontWeight: 700 }}>
+                      ×{h.badgeValue}
+                    </span>
+                  )}
                 </div>
                 <div
                   style={{
