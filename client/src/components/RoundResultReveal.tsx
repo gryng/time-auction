@@ -67,11 +67,13 @@ export const RoundResultReveal: React.FC<RoundResultRevealProps> = ({
     result?.outcome === 'WINNER' && personal?.playerId && result.winnerId === personal.playerId
   );
 
+  const roundBadges = result?.badgeValue ?? 1;
+
   const rankedPlayers = useMemo<RankedPlayer[]>(() => {
     const winnerId = result?.outcome === 'WINNER' ? result.winnerId : null;
     const prevEntries = roomState.players.map((p) => ({
       id: p.id,
-      badges: p.id === winnerId ? Math.max(0, p.badges - 1) : p.badges,
+      badges: p.id === winnerId ? Math.max(0, p.badges - roundBadges) : p.badges,
     }));
     const currEntries = roomState.players.map((p) => ({
       id: p.id,
@@ -84,7 +86,7 @@ export const RoundResultReveal: React.FC<RoundResultRevealProps> = ({
     return [...roomState.players]
       .map((p) => {
         const isRoundWinner = p.id === winnerId;
-        const prevBadges = isRoundWinner ? Math.max(0, p.badges - 1) : p.badges;
+        const prevBadges = isRoundWinner ? Math.max(0, p.badges - roundBadges) : p.badges;
         const prevRank = prevRanks.get(p.id) ?? 1;
         const currentRank = currRanks.get(p.id) ?? 1;
         return {
@@ -102,7 +104,7 @@ export const RoundResultReveal: React.FC<RoundResultRevealProps> = ({
         if (a.isRoundWinner !== b.isRoundWinner) return a.isRoundWinner ? -1 : 1;
         return a.player.name.localeCompare(b.player.name, 'ja');
       });
-  }, [roomState.players, result?.outcome, result?.winnerId]);
+  }, [roomState.players, result?.outcome, result?.winnerId, roundBadges]);
 
   const winnerRow = useMemo(
     () => rankedPlayers.find((r) => r.isRoundWinner) ?? null,
@@ -345,7 +347,7 @@ export const RoundResultReveal: React.FC<RoundResultRevealProps> = ({
                   <span className="mono reveal-score-num">
                     {scoreCountedUp ? winnerRow.currentBadges : winnerRow.prevBadges}
                   </span>
-                  {scoreCountedUp && <span className="reveal-plus-one">+1</span>}
+                  {scoreCountedUp && <span className="reveal-plus-one">+{roundBadges}</span>}
                 </div>
               </div>
             </>
@@ -400,7 +402,9 @@ export const RoundResultReveal: React.FC<RoundResultRevealProps> = ({
                   {result.winnerName}
                 </div>
                 <div className="pedestal-meta-row">
-                  <span className="pedestal-badge-pill">+1 VICTORY BADGE</span>
+                  <span className="pedestal-badge-pill">
+                    +{roundBadges} VICTORY {roundBadges > 1 ? 'BADGES' : 'BADGE'}
+                  </span>
                   {result.winningBidMs !== null && (
                     <span className="pedestal-time-pill mono">
                       落札時間 {formatMs(result.winningBidMs, precision)}
@@ -508,7 +512,7 @@ export const RoundResultReveal: React.FC<RoundResultRevealProps> = ({
                         {row.player.name}
                         {isMe ? '（あなた）' : ''}
                       </span>
-                      {row.isRoundWinner && <span className="ledger-round-dot">+1</span>}
+                      {row.isRoundWinner && <span className="ledger-round-dot">+{roundBadges}</span>}
                     </div>
 
                     <div className="rank-row-delta">

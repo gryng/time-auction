@@ -35,6 +35,7 @@ interface InternalRoom {
   hostToken: string;
   hostSocketId: string | null;
   currentRound: number;
+  roundBadgeDeck: number[];
   players: InternalPlayer[];
   countdownEndAt: number | null;
   biddingStartedAt: number | null;
@@ -84,6 +85,55 @@ function generateToken(): string {
   return randomHex(12);
 }
 
+/**
+ * Generates a per-round badge deck for DokiDoki mode:
+ * - Round 1 is ALWAYS 1.
+ * - Rounds 2..N randomly vary between 1, 2, and 3.
+ * - Guaranteed count(1) > count(2) > count(3) >= 1 for totalRounds >= 6.
+ */
+export function generateDokiDokiDeck(totalRounds: number, enabled: boolean): number[] {
+  const n = Math.max(1, Math.round(totalRounds));
+  if (!enabled || n === 1) {
+    return Array(n).fill(1);
+  }
+
+  let c3 = 0;
+  let c2 = 0;
+  if (n >= 6) {
+    c3 = Math.max(1, Math.floor(n * 0.14));
+    c2 = Math.max(c3 + 1, Math.floor(n * 0.28));
+    while (n - c2 - c3 <= c2 && c2 > c3 + 1) {
+      c2 -= 1;
+    }
+    while (n - c2 - c3 <= c2 && c3 > 1) {
+      c3 -= 1;
+      if (c2 > c3 + 1) c2 -= 1;
+    }
+  } else if (n >= 4) {
+    c3 = 1;
+    c2 = 1;
+  } else if (n === 3) {
+    c2 = 1;
+  } else if (n === 2) {
+    c2 = 1;
+  }
+
+  const c1 = Math.max(1, n - c2 - c3);
+  const rest: number[] = [
+    ...Array(Math.max(0, c1 - 1)).fill(1),
+    ...Array(c2).fill(2),
+    ...Array(c3).fill(3),
+  ];
+
+  // Fisher-Yates shuffle for rounds 2..N
+  for (let i = rest.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [rest[i], rest[j]] = [rest[j], rest[i]];
+  }
+
+  return [1, ...rest];
+}
+
 function sanitizeConfig(input: RoomConfig): RoomConfig {
   const initialTimeSec = Math.max(10, Math.min(3600, Math.round(input.initialTimeSec || 600)));
   const totalRounds = Math.max(1, Math.min(30, Math.round(input.totalRounds || 19)));
@@ -105,6 +155,7 @@ function sanitizeConfig(input: RoomConfig): RoomConfig {
     enableElimination: Boolean(input.enableElimination),
     requireAllHoldToStart: Boolean(input.requireAllHoldToStart),
     stealthModeDefault: Boolean(input.stealthModeDefault),
+    dokiDokiMode: Boolean(input.dokiDokiMode),
   };
 }
 
@@ -180,6 +231,7 @@ export class GameManager {
       hostToken: token,
       hostSocketId: socketId,
       currentRound: 0,
+      roundBadgeDeck: [],
       players,
       countdownEndAt: null,
       biddingStartedAt: null,
@@ -388,6 +440,7 @@ export class GameManager {
 
     this.clearAutoAdvance(room);
     room.currentRound = 0;
+    room.roundBadgeDeck = generateDokiDokiDeck(room.config.totalRounds, room.config.dokiDokiMode);
     room.roundHistory = [];
     room.fullRoundLogs = [];
     room.lastRoundResult = null;
@@ -651,6 +704,7 @@ export class GameManager {
 
     let outcome: 'WINNER' | 'TIE' | 'NO_BID' = 'NO_BID';
     let winner: InternalPlayer | null = null;
+    const badgeValue = room.roundBadgeDeck[room.currentRound - 1] ?? 1;
     let winningBidMs: number | null = null;
     let tiedCount = 0;
 
@@ -668,7 +722,7 @@ export class GameManager {
       if (topBidders.length === 1) {
         outcome = 'WINNER';
         winner = topBidders[0];
-        winner.badges += 1;
+        winner.badges += badgeValue;
         winningBidMs = winner.currentRoundBidMs;
         tiedCount = 1;
       } else {
@@ -698,6 +752,7 @@ export class GameManager {
 
     const summary: PublicRoundSummary = {
       round: room.currentRound,
+      badgeValue,
       winnerId: winner ? winner.id : null,
       winnerName: winner ? winner.name : null,
       winningBidMs: room.config.showWinningBidTime ? winningBidMs : null,
@@ -720,6 +775,7 @@ export class GameManager {
 
     room.fullRoundLogs.push({
       round: room.currentRound,
+      badgeValue,
       outcome,
       winnerId: winner ? winner.id : null,
       winnerName: winner ? winner.name : null,
@@ -856,6 +912,7 @@ export class GameManager {
       config: room.config,
       hostRole: room.hostRole,
       currentRound: room.currentRound,
+      currentRoundBadges: room.currentRound > 0 ? (room.roundBadgeDeck[room.currentRound - 1] ?? 1) : 1,
       players: publicPlayers,
       countdownEndAt: room.countdownEndAt,
       biddingStartedAt: room.biddingStartedAt,

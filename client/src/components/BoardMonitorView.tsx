@@ -69,6 +69,26 @@ export const BoardMonitorView: React.FC<BoardMonitorViewProps> = ({
           ROUND {roomState.currentRound} OF {roomState.config.totalRounds}
         </span>
 
+        {roomState.config.dokiDokiMode && roomState.phase !== 'ROUND_RESULT' && (
+          <div
+            className={[
+              'stakes-pill',
+              'stakes-pill--board',
+              roomState.currentRoundBadges === 3
+                ? 'stakes-pill--x3'
+                : roomState.currentRoundBadges === 2
+                  ? 'stakes-pill--x2'
+                  : 'stakes-pill--x1',
+            ].join(' ')}
+          >
+            {roomState.currentRoundBadges === 3
+              ? '♛ JACKPOT ROUND — 獲得バッジ ×3 ♛'
+              : roomState.currentRoundBadges === 2
+                ? '★ BONUS ROUND — 獲得バッジ ×2 ★'
+                : '獲得バッジ ×1'}
+          </div>
+        )}
+
         {roomState.phase === 'READY' && (
           <>
             <div className="board-giant-timer" style={{ fontSize: 'clamp(2.4rem, 7vw, 4.5rem)', color: 'var(--brass-bright)' }}>

@@ -3141,3 +3141,73 @@ select {
     opacity: 1;
   }
 }
+
+/* ---------- DokiDoki Mode Stakes Pills (×1 / ×2 / ×3) ---------- */
+
+.toggle-row--dokidoki {
+  border-color: var(--border-brass);
+  background: linear-gradient(90deg, rgba(206, 169, 108, 0.14) 0%, rgba(168, 36, 46, 0.1) 100%);
+}
+
+.stakes-pill {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-family: var(--font-mono);
+  font-size: 0.76rem;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  padding: 3px 10px;
+  border-radius: 999px;
+}
+
+.stakes-pill--board {
+  font-size: clamp(0.95rem, 2.2vw, 1.35rem);
+  padding: 7px 22px;
+  letter-spacing: 0.16em;
+}
+
+.stakes-pill--x1 {
+  background: rgba(255, 255, 255, 0.06);
+  border: 1px solid var(--border-subtle);
+  color: var(--ink-secondary);
+}
+
+.stakes-pill--x2 {
+  background: linear-gradient(180deg, rgba(228, 197, 142, 0.24) 0%, rgba(170, 126, 56, 0.14) 100%);
+  border: 1px solid var(--brass-bright);
+  color: #fff0c8;
+  box-shadow: 0 0 18px rgba(228, 197, 142, 0.24);
+}
+
+.stakes-pill--x3 {
+  background: linear-gradient(90deg, rgba(168, 36, 46, 0.34) 0%, rgba(228, 197, 142, 0.3) 50%, rgba(168, 36, 46, 0.34) 100%);
+  border: 1.5px solid #f5d287;
+  color: #fff4d4;
+  box-shadow:
+    0 0 24px rgba(223, 84, 95, 0.42),
+    0 0 14px rgba(228, 197, 142, 0.35);
+  animation: jackpotPulse 1.4s ease-in-out infinite;
+}
+
+.stakes-pill--stealth {
+  background: transparent;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  color: #544e44;
+  box-shadow: none;
+  animation: none;
+}
+
+@keyframes jackpotPulse {
+  0%,
+  100% {
+    transform: scale(1);
+    box-shadow: 0 0 18px rgba(223, 84, 95, 0.35);
+  }
+  50% {
+    transform: scale(1.04);
+    box-shadow:
+      0 0 30px rgba(223, 84, 95, 0.65),
+      0 0 18px rgba(245, 210, 135, 0.45);
+  }
+}

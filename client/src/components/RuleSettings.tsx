@@ -14,10 +14,10 @@ export const RuleSettings: React.FC<RuleSettingsProps> = ({ config, onChange, di
   const applyPreset = (preset: PresetId) => {
     if (disabled) return;
     if (preset === 'official') {
-      onChange({ ...PRESET_CONFIGS.official });
+      onChange({ ...PRESET_CONFIGS.official, dokiDokiMode: config.dokiDokiMode });
       setAdvancedOpen(false);
     } else if (preset === 'quick') {
-      onChange({ ...PRESET_CONFIGS.quick });
+      onChange({ ...PRESET_CONFIGS.quick, dokiDokiMode: config.dokiDokiMode });
       setAdvancedOpen(false);
     } else {
       onChange({ ...config, preset: 'custom' });
@@ -67,6 +67,30 @@ export const RuleSettings: React.FC<RuleSettingsProps> = ({ config, onChange, di
           </button>
         </div>
       </div>
+
+      <label
+        className={`toggle-row ${config.dokiDokiMode ? 'toggle-row--dokidoki' : ''}`}
+      >
+        <div className="toggle-text">
+          <span className="toggle-title">✦ ドキドキモード（獲得バッジ 1〜3個変動）</span>
+          <span className="toggle-desc">
+            2ラウンド目以降、獲得バッジ数がランダムに1〜3個へ変動（1が最多・3が最少）
+          </span>
+        </div>
+        <span className="switch">
+          <input
+            id="cfg-dokidoki-mode"
+            type="checkbox"
+            checked={config.dokiDokiMode}
+            disabled={disabled}
+            onChange={(e) => {
+              if (disabled) return;
+              onChange({ ...config, dokiDokiMode: e.target.checked });
+            }}
+          />
+          <span className="switch-track" />
+        </span>
+      </label>
 
       <button
         type="button"

@@ -246,6 +246,26 @@ export const PlayerGameView: React.FC<PlayerGameViewProps> = ({
         <span className="round-label">
           ROUND {roomState.currentRound} / {roomState.config.totalRounds}
         </span>
+        {roomState.config.dokiDokiMode && roomState.phase !== 'ROUND_RESULT' && (
+          <span
+            className={[
+              'stakes-pill',
+              isStealthActive
+                ? 'stakes-pill--stealth'
+                : roomState.currentRoundBadges === 3
+                  ? 'stakes-pill--x3'
+                  : roomState.currentRoundBadges === 2
+                    ? 'stakes-pill--x2'
+                    : 'stakes-pill--x1',
+            ].join(' ')}
+          >
+            {roomState.currentRoundBadges === 3
+              ? '♛ ×3'
+              : roomState.currentRoundBadges === 2
+                ? '★ ×2'
+                : '×1'}
+          </span>
+        )}
         {!canShowLife && (
           <span className="mono" style={{ fontSize: '0.78rem', color: isStealthActive ? '#46433e' : 'var(--ink-muted)' }}>
             LIFE 非表示

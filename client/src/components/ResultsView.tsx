@@ -125,6 +125,11 @@ export const ResultsView: React.FC<ResultsViewProps> = ({ roomState, isHost, onR
                 <tr key={r.round}>
                   <td className="mono" style={{ color: 'var(--ink-muted)' }}>
                     R{r.round}
+                    {r.badgeValue > 1 && (
+                      <span style={{ color: 'var(--brass-bright)', marginLeft: 4, fontWeight: 700 }}>
+                        ×{r.badgeValue}
+                      </span>
+                    )}
                   </td>
                   <td style={{ textAlign: 'left' }}>
                     {r.outcome === 'WINNER' ? (

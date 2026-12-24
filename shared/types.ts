@@ -34,6 +34,8 @@ export interface RoomConfig {
   requireAllHoldToStart: boolean;
   /** Default stealth UI enabled on player devices */
   stealthModeDefault: boolean;
+  /** DokiDoki mode: random 1-3 badges per round (Round 1 is always 1; 1 most frequent, 3 rarest) */
+  dokiDokiMode: boolean;
 }
 
 export const PRESET_CONFIGS: Record<Exclude<PresetId, 'custom'>, RoomConfig> = {
@@ -50,6 +52,7 @@ export const PRESET_CONFIGS: Record<Exclude<PresetId, 'custom'>, RoomConfig> = {
     enableElimination: true,
     requireAllHoldToStart: true,
     stealthModeDefault: true,
+    dokiDokiMode: false,
   },
   quick: {
     preset: 'quick',
@@ -64,6 +67,7 @@ export const PRESET_CONFIGS: Record<Exclude<PresetId, 'custom'>, RoomConfig> = {
     enableElimination: true,
     requireAllHoldToStart: true,
     stealthModeDefault: true,
+    dokiDokiMode: false,
   },
 };
 
@@ -90,6 +94,8 @@ export interface PublicBidBar {
 
 export interface PublicRoundSummary {
   round: number;
+  /** Number of victory badges awarded in this round (1, or 1-3 in DokiDoki mode) */
+  badgeValue: number;
   winnerId: string | null;
   winnerName: string | null;
   /** Shown if config.showWinningBidTime is true and there was a winner or tie */
@@ -112,6 +118,7 @@ export interface FullRoundBidEntry {
 
 export interface FullRoundLog {
   round: number;
+  badgeValue: number;
   outcome: 'WINNER' | 'TIE' | 'NO_BID';
   winnerId: string | null;
   winnerName: string | null;
@@ -149,6 +156,8 @@ export interface PublicRoomState {
   config: RoomConfig;
   hostRole: 'player' | 'monitor';
   currentRound: number;
+  /** Number of badges up for grabs in the current round (1, or 1-3 in DokiDoki mode) */
+  currentRoundBadges: number;
   players: PublicPlayer[];
   /** Timestamp (ms) when countdown ends (valid in COUNTDOWN phase) */
   countdownEndAt: number | null;

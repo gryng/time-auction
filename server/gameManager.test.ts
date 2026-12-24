@@ -173,3 +173,53 @@ test('Auto-release when remaining time hits 0 and final tiebreaker by remaining 
   assert.equal(state.finalStandings[1].isEliminated, true);
   assert.equal(state.fullRoundLogs?.length, 2);
 });
+
+test('DokiDoki mode: Round 1 is always 1, count(1) > count(2) > count(3) >= 1, and awards badgeValue', async () => {
+  const { generateDokiDokiDeck } = await import('./gameManager.js');
+
+  for (const total of [11, 19]) {
+    const deck = generateDokiDokiDeck(total, true);
+    assert.equal(deck.length, total);
+    assert.equal(deck[0], 1, 'Round 1 must always be 1 badge');
+    const c1 = deck.filter((v) => v === 1).length;
+    const c2 = deck.filter((v) => v === 2).length;
+    const c3 = deck.filter((v) => v === 3).length;
+    assert.ok(c1 > c2, `Expected count(1)=${c1} > count(2)=${c2}`);
+    assert.ok(c2 > c3, `Expected count(2)=${c2} > count(3)=${c3}`);
+    assert.ok(c3 >= 1, `Expected count(3)=${c3} >= 1`);
+  }
+
+  // Verify GameManager awards the exact round badgeValue
+  const { gm, config, advance } = createTestHarness({
+    initialTimeSec: 30,
+    totalRounds: 6,
+    dokiDokiMode: true,
+  });
+  const { roomCode } = gm.createRoom('s1', 'Alice', 'player', config);
+  const join2 = gm.joinRoom('s2', roomCode, 'Bob');
+  assert.equal(join2.ok, true);
+  if (!join2.ok) return;
+
+  gm.startGame('s1', roomCode);
+  assert.equal(gm.getPublicState(roomCode)?.currentRoundBadges, 1);
+
+  let expectedAliceBadges = 0;
+  for (let r = 1; r <= 6; r++) {
+    const badgeVal = gm.getPublicState(roomCode)!.currentRoundBadges;
+    gm.pressButton('s1', roomCode);
+    gm.pressButton('s2', roomCode);
+    advance(1000);
+    gm.releaseButton('s2', roomCode); // Bob passes
+    advance(4000);
+    advance(500);
+    gm.releaseButton('s1', roomCode); // Alice wins
+    expectedAliceBadges += badgeVal;
+
+    const st = gm.getPublicState(roomCode)!;
+    assert.equal(st.lastRoundResult?.badgeValue, badgeVal);
+    assert.equal(st.players[0].badges, expectedAliceBadges);
+    gm.nextRound('s1', roomCode);
+  }
+  assert.ok(expectedAliceBadges > 6, 'DokiDoki mode should award >6 total badges across 6 rounds');
+});
+

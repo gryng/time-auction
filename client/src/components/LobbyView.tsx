@@ -161,7 +161,8 @@ export const LobbyView: React.FC<LobbyViewProps> = ({
           <p className="field-hint">
             持ち時間 {formatDurationJa(roomState.config.initialTimeSec)} ／ 全{roomState.config.totalRounds}ラウンド ／
             カウントダウン {roomState.config.countdownSec}秒 ／ 自分の残り時間：
-            {roomState.config.showOwnRemainingTime ? '表示' : '非表示（番組公式）'}
+            {roomState.config.showOwnRemainingTime ? '表示' : '非表示（記憶モード）'}
+            {roomState.config.dokiDokiMode ? ' ／ ✦ ドキドキモード ON（1〜3個変動）' : ''}
           </p>
         ) : (
           <RuleSettings config={roomState.config} onChange={onUpdateConfig} disabled={!isHost} />

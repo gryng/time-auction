@@ -65,12 +65,21 @@ export const App: React.FC = () => {
     lastAnnouncedKeyRef.current = key;
 
     if (st.phase === 'READY') {
+      const bonusPhrase =
+        st.config.dokiDokiMode && st.currentRoundBadges === 3
+          ? ' Triple badge jackpot round.'
+          : st.config.dokiDokiMode && st.currentRoundBadges === 2
+            ? ' Double badge round.'
+            : '';
+
       if (st.currentRound === 1) {
         voiceGM.speak('Welcome to Time Auction. Round one. Stand by.', { maxWaitMs: 4500 });
       } else if (st.currentRound === st.config.totalRounds) {
-        voiceGM.speak(`Final round. Round ${st.currentRound}. Stand by.`, { maxWaitMs: 4000 });
+        voiceGM.speak(`Final round. Round ${st.currentRound}.${bonusPhrase} Stand by.`, {
+          maxWaitMs: 4500,
+        });
       } else {
-        voiceGM.speak(`Round ${st.currentRound}. Stand by.`, { maxWaitMs: 3200 });
+        voiceGM.speak(`Round ${st.currentRound}.${bonusPhrase} Stand by.`, { maxWaitMs: 4000 });
       }
     } else if (st.phase === 'BIDDING') {
       voiceGM.speak('Auction, start.', { rate: 1.0, maxWaitMs: 2200 });
