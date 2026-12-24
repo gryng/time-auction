@@ -3008,3 +3008,136 @@ select {
     opacity: 0;
   }
 }
+
+/* ---------- Top-3 Anonymized Bid Comparison Bar Graph ---------- */
+
+.bid-compare-card {
+  margin-top: 6px;
+  padding: 14px 16px;
+  border-radius: var(--radius-md);
+  background: linear-gradient(180deg, rgba(18, 20, 26, 0.94) 0%, rgba(10, 11, 14, 0.96) 100%);
+  border: 1px solid rgba(206, 169, 108, 0.22);
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.bid-compare-card--board {
+  padding: 18px 22px;
+  gap: 14px;
+}
+
+.bid-compare-header {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.bid-compare-title {
+  font-family: var(--font-mono);
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.2em;
+  color: var(--brass);
+}
+
+.bid-compare-sub {
+  font-size: 0.7rem;
+  color: var(--ink-muted);
+}
+
+.bid-compare-rows {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.bid-compare-row {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.bid-compare-meta {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+}
+
+.bid-compare-rank {
+  font-size: 0.76rem;
+  font-weight: 700;
+  color: var(--ink-muted);
+  min-width: 28px;
+}
+
+.bid-compare-rank--win {
+  color: var(--brass-bright);
+}
+
+.bid-compare-name {
+  font-size: 0.86rem;
+  font-weight: 700;
+}
+
+.bid-compare-name--win {
+  color: #fff0c8;
+}
+
+.bid-compare-name--anon {
+  font-family: var(--font-mono);
+  letter-spacing: 0.14em;
+  color: var(--ink-secondary);
+}
+
+.bid-compare-track {
+  width: 100%;
+  height: 12px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.06);
+  overflow: hidden;
+}
+
+.bid-compare-card--board .bid-compare-track {
+  height: 16px;
+}
+
+.bid-compare-fill {
+  height: 100%;
+  border-radius: 999px;
+  transform-origin: left center;
+  animation: bidBarGrow 0.85s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.bid-compare-fill--win {
+  background: linear-gradient(90deg, #8c6628 0%, #d4ab62 55%, #f8e2b0 100%);
+  box-shadow: 0 0 12px rgba(228, 197, 142, 0.35);
+}
+
+.bid-compare-fill--second {
+  background: linear-gradient(90deg, #5e151d 0%, #b8323e 70%, #e05662 100%);
+}
+
+.bid-compare-fill--third {
+  background: linear-gradient(90deg, #3a2026 0%, #7d3640 100%);
+}
+
+.bid-compare-solo {
+  font-size: 0.76rem;
+  color: var(--ink-muted);
+  text-align: center;
+  padding-top: 2px;
+}
+
+@keyframes bidBarGrow {
+  from {
+    transform: scaleX(0);
+    opacity: 0.3;
+  }
+  to {
+    transform: scaleX(1);
+    opacity: 1;
+  }
+}

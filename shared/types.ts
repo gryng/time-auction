@@ -79,6 +79,15 @@ export interface PublicPlayer {
   isExhausted: boolean;
 }
 
+export interface PublicBidBar {
+  rank: number;
+  /** Winner's name if isWinner is true; otherwise anonymized ('？？？') */
+  label: string;
+  /** Relative bar length 0..1 compared to the highest bid in the round (no exact seconds exposed) */
+  ratio: number;
+  isWinner: boolean;
+}
+
 export interface PublicRoundSummary {
   round: number;
   winnerId: string | null;
@@ -87,6 +96,8 @@ export interface PublicRoundSummary {
   winningBidMs: number | null;
   outcome: 'WINNER' | 'TIE' | 'NO_BID';
   tiedCount: number;
+  /** Up to top 3 bidders' anonymized relative bar lengths */
+  topBidBars: PublicBidBar[];
 }
 
 export interface FullRoundBidEntry {

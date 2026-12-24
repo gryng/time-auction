@@ -419,6 +419,59 @@ export const RoundResultReveal: React.FC<RoundResultRevealProps> = ({
             )}
           </div>
 
+          {/* 1.5) Top-3 Anonymized Bid Comparison Bar Graph (length only, no exact seconds, 2nd/3rd anonymous) */}
+          {result.topBidBars && result.topBidBars.length > 0 && (
+            <div className={`bid-compare-card ${isBoard ? 'bid-compare-card--board' : ''}`}>
+              <div className="bid-compare-header">
+                <span className="bid-compare-title">BID COMPARISON</span>
+                <span className="bid-compare-sub">消費時間の比較（秒数・2位以下の名前は非公開）</span>
+              </div>
+
+              <div className="bid-compare-rows" aria-label="上位3名の消費時間比較グラフ">
+                {result.topBidBars.map((bar, idx) => (
+                  <div key={bar.rank} className="bid-compare-row">
+                    <div className="bid-compare-meta">
+                      <span
+                        className={`bid-compare-rank mono ${
+                          bar.isWinner ? 'bid-compare-rank--win' : ''
+                        }`}
+                      >
+                        {bar.rank}位
+                      </span>
+                      <span
+                        className={`bid-compare-name ${
+                          bar.isWinner ? 'bid-compare-name--win' : 'bid-compare-name--anon'
+                        }`}
+                      >
+                        {bar.label}
+                      </span>
+                    </div>
+                    <div className="bid-compare-track">
+                      <div
+                        className={[
+                          'bid-compare-fill',
+                          bar.isWinner
+                            ? 'bid-compare-fill--win'
+                            : bar.rank === 2
+                              ? 'bid-compare-fill--second'
+                              : 'bid-compare-fill--third',
+                        ].join(' ')}
+                        style={{
+                          width: `${(bar.ratio * 100).toFixed(1)}%`,
+                          animationDelay: `${120 + idx * 140}ms`,
+                        }}
+                      />
+                    </div>
+                  </div>
+                ))}
+              </div>
+
+              {result.topBidBars.length === 1 && (
+                <div className="bid-compare-solo">単独入札（他のプレイヤーは全員パス）</div>
+              )}
+            </div>
+          )}
+
           {/* 2) Clear Visual Break + Overall Standings Ledger (Cool Matte Obsidian) */}
           <div className="standings-sheet">
             <div className="standings-sheet-header">

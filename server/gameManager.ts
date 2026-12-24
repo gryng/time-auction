@@ -678,6 +678,24 @@ export class GameManager {
       }
     }
 
+    const sortedBidders = [...bidders].sort(
+      (a, b) => (b.currentRoundBidMs as number) - (a.currentRoundBidMs as number)
+    );
+    const maxBidMs = sortedBidders.length > 0 ? (sortedBidders[0].currentRoundBidMs as number) : 0;
+    const topBidBars =
+      maxBidMs > 0
+        ? sortedBidders.slice(0, 3).map((b, idx) => {
+            const isWin = outcome === 'WINNER' && winner?.id === b.id;
+            const rawRatio = (b.currentRoundBidMs as number) / maxBidMs;
+            return {
+              rank: idx + 1,
+              label: isWin ? b.name : '？？？',
+              ratio: Math.max(0.04, Math.round(rawRatio * 1000) / 1000),
+              isWinner: isWin,
+            };
+          })
+        : [];
+
     const summary: PublicRoundSummary = {
       round: room.currentRound,
       winnerId: winner ? winner.id : null,
@@ -685,6 +703,7 @@ export class GameManager {
       winningBidMs: room.config.showWinningBidTime ? winningBidMs : null,
       outcome,
       tiedCount,
+      topBidBars,
     };
 
     const fullBids: FullRoundBidEntry[] = room.players.map((p) => {

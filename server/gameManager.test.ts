@@ -67,6 +67,11 @@ test('All-pay auction: winner gets badge, loser still pays bid time, hidden time
   assert.equal(state.lastRoundResult?.outcome, 'WINNER');
   assert.equal(state.lastRoundResult?.winnerId, p2Id);
   assert.equal(state.lastRoundResult?.winningBidMs, 3500);
+  assert.equal(state.lastRoundResult?.topBidBars.length, 2);
+  assert.equal(state.lastRoundResult?.topBidBars[0].label, 'Bob');
+  assert.equal(state.lastRoundResult?.topBidBars[0].ratio, 1);
+  assert.equal(state.lastRoundResult?.topBidBars[1].label, '？？？');
+  assert.equal(state.lastRoundResult?.topBidBars[1].ratio, Math.round((2000 / 3500) * 1000) / 1000);
 
   // Hidden remaining time during game
   assert.equal(gm.getPersonalState(roomCode, p1Id!)?.remainingMs, null);
