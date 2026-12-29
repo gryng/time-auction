@@ -5,7 +5,7 @@ import { LobbyView } from './components/LobbyView';
 import { PlayerGameView } from './components/PlayerGameView';
 import { ResultsView } from './components/ResultsView';
 import { RulePresentationModal } from './components/RulePresentationModal';
-import { usePeerGame } from './hooks/usePeerGame';
+import { useFirestoreGame } from './hooks/useFirestoreGame';
 import { SoundCue, useSound } from './hooks/useSound';
 import { useVoiceGM } from './hooks/useVoiceGM';
 import { formatDurationJa } from './utils/format';
@@ -35,7 +35,7 @@ export const App: React.FC = () => {
     sound.play(cue);
   };
 
-  const game = usePeerGame(handleSoundCue);
+  const game = useFirestoreGame(handleSoundCue);
   const [stealthMode, setStealthMode] = useState(true);
   const [menuOpen, setMenuOpen] = useState(false);
   const [briefingOpen, setBriefingOpen] = useState(false);
