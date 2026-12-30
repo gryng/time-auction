@@ -128,6 +128,7 @@ export function useFirestoreGame(onSoundCue: (cue: SoundCue) => void) {
   const latestSoundCueRef = useRef<FirestoreSoundCue | null>(null);
   const lastPlayedSoundIdRef = useRef<number>(-1);
   const manualLeaveRef = useRef<boolean>(false);
+  const hostRetryTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const [session, setSession] = useState<SessionInfo | null>(null);
   const [roomState, setRoomState] = useState<PublicRoomState | null>(null);
@@ -143,6 +144,10 @@ export function useFirestoreGame(onSoundCue: (cue: SoundCue) => void) {
   sessionRef.current = session;
 
   const cleanupSubscriptions = useCallback(() => {
+    if (hostRetryTimerRef.current) {
+      clearTimeout(hostRetryTimerRef.current);
+      hostRetryTimerRef.current = null;
+    }
     if (gmRef.current) {
       gmRef.current.destroy();
       gmRef.current = null;
@@ -226,7 +231,6 @@ export function useFirestoreGame(onSoundCue: (cue: SoundCue) => void) {
         const roomCode = await allocateUniqueRoomCode();
         const roomRef = doc(db, ROOMS_COLLECTION, roomCode);
 
-        let hostRetryTimer: ReturnType<typeof setTimeout> | null = null;
         const pushRoomStateToFirestore = (
           state: PublicRoomState,
           force = false,
@@ -255,9 +259,9 @@ export function useFirestoreGame(onSoundCue: (cue: SoundCue) => void) {
               lastPublicJsonRef.current = '';
             }
             if (attempt < 5 && gmRef.current === gm && !manualLeaveRef.current) {
-              if (hostRetryTimer) clearTimeout(hostRetryTimer);
-              hostRetryTimer = setTimeout(() => {
-                hostRetryTimer = null;
+              if (hostRetryTimerRef.current) clearTimeout(hostRetryTimerRef.current);
+              hostRetryTimerRef.current = setTimeout(() => {
+                hostRetryTimerRef.current = null;
                 if (gmRef.current !== gm || manualLeaveRef.current) return;
                 const latest = gm.getPublicState(roomCode);
                 if (latest) {
@@ -579,6 +583,10 @@ export function useFirestoreGame(onSoundCue: (cue: SoundCue) => void) {
 
           const handlePrivateData = (data: FirestorePrivateDoc) => {
             if (data.kicked) {
+              // Ignore stale kicked:true docs left over from before this new join attempt
+              if (!settled && data.updatedAt < joinSubmittedAt - 1000) {
+                return;
+              }
               manualLeaveRef.current = true;
               saveGuestSession(null);
               cleanupSubscriptions();
@@ -888,13 +896,21 @@ export function useFirestoreGame(onSoundCue: (cue: SoundCue) => void) {
     const cur = sessionRef.current;
     const uid = uidRef.current;
     if (!cur || cur.isHost || !uid) return;
-    const actionsRef = collection(db, ROOMS_COLLECTION, cur.roomCode, 'actions');
+    const roomCode = cur.roomCode;
+    const actionsRef = collection(db, ROOMS_COLLECTION, roomCode, 'actions');
     const payload: FirestoreActionDoc = {
       uid,
       type,
       createdAt: Date.now(),
     };
-    addDoc(actionsRef, payload).catch(() => {});
+    const sendWithRetry = (attempt: number) => {
+      addDoc(actionsRef, payload).catch(() => {
+        if (attempt < 3 && !manualLeaveRef.current && sessionRef.current?.roomCode === roomCode) {
+          setTimeout(() => sendWithRetry(attempt + 1), 250 * (attempt + 1));
+        }
+      });
+    };
+    sendWithRetry(0);
   }, []);
 
   const pressButton = useCallback(() => {

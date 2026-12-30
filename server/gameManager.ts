@@ -287,8 +287,29 @@ export class GameManager {
       }
     }
 
-    // Fallback: if game already started, allow reclaiming a disconnected player's seat by exact name
+    // Reconnect by stable client identifier (e.g. Firebase Anonymous Auth UID) in any phase
+    // Prevents duplicate zombie seats on re-join or cleared localStorage
     const cleanName = playerName.trim().slice(0, 16);
+    if (socketId && socketId !== 'HOST_LOCAL') {
+      const sameClient = room.players.find((p) => p.socketId === socketId);
+      if (sameClient) {
+        sameClient.connected = true;
+        if (room.phase === 'LOBBY' && cleanName && cleanName !== sameClient.name) {
+          const duplicateOther = room.players.some((p) => p.id !== sameClient.id && p.name === cleanName);
+          sameClient.name = duplicateOther ? sameClient.name : cleanName;
+        }
+        this.socketToRoom.set(socketId, {
+          roomCode,
+          playerId: sameClient.id,
+          isMonitor: false,
+        });
+        room.lastActivityAt = this.nowFn();
+        this.callbacks.onRoomUpdate(roomCode);
+        return { ok: true, roomCode, playerId: sameClient.id, token: sameClient.token };
+      }
+    }
+
+    // Fallback: if game already started, allow reclaiming a disconnected player's seat by exact name
     if (room.phase !== 'LOBBY') {
       const disconnectedMatch = room.players.find((p) => !p.connected && p.name === cleanName);
       if (disconnectedMatch) {

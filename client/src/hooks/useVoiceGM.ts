@@ -161,6 +161,8 @@ export function useVoiceGM(defaultEnabled: boolean) {
     isKnownMale: false,
   });
   const currentAudioRef = useRef<HTMLAudioElement | null>(null);
+  const sharedAudioRef = useRef<HTMLAudioElement | null>(null);
+  const activePlayTokenRef = useRef<number>(0);
   const missingClipsRef = useRef<Set<VoiceClipId>>(new Set());
   const enabledRef = useRef(enabled);
   enabledRef.current = enabled;
@@ -198,10 +200,29 @@ export function useVoiceGM(defaultEnabled: boolean) {
     }
   }, [selectedEnVoiceURI, enVoices]);
 
-  // Unlock iOS Safari / mobile audio & speechSynthesis on first user interaction
+  // Unlock iOS Safari / mobile HTMLAudioElement & speechSynthesis on first user interaction
   useEffect(() => {
     if (!supported) return;
     const unlock = () => {
+      if (audioSupported) {
+        try {
+          const audio = sharedAudioRef.current ?? new Audio();
+          sharedAudioRef.current = audio;
+          // 1-sample silent WAV data URI unlocks HTMLAudioElement for future async .play() on iOS Safari
+          audio.src =
+            'data:audio/wav;base64,UklGRigAAABXQVZFZm10IBIAAAABAAEARKwAAIhYAQACABAAAABkYXRhAgAAAAEA';
+          audio.volume = 0;
+          const p = audio.play();
+          if (p) {
+            p.then(() => {
+              audio.pause();
+              audio.volume = 0.96;
+            }).catch(() => {});
+          }
+        } catch {
+          // ignore
+        }
+      }
       if (speechSupported) {
         try {
           const u = new SpeechSynthesisUtterance('');
@@ -214,9 +235,10 @@ export function useVoiceGM(defaultEnabled: boolean) {
     };
     window.addEventListener('pointerdown', unlock, { once: true });
     return () => window.removeEventListener('pointerdown', unlock);
-  }, [supported, speechSupported]);
+  }, [supported, audioSupported, speechSupported]);
 
   const stop = useCallback(() => {
+    activePlayTokenRef.current += 1;
     if (currentAudioRef.current) {
       try {
         currentAudioRef.current.pause();
@@ -293,18 +315,28 @@ export function useVoiceGM(defaultEnabled: boolean) {
           stop();
         }
 
+        const token = ++activePlayTokenRef.current;
         return new Promise((resolve) => {
           let done = false;
-          const audio = new Audio(`./voices/${clip}.mp3`);
+          const audio = sharedAudioRef.current ?? new Audio();
+          sharedAudioRef.current = audio;
           audio.volume = 0.96;
           currentAudioRef.current = audio;
+
+          const cleanupListeners = () => {
+            audio.onended = null;
+            audio.onerror = null;
+          };
 
           const finish = () => {
             if (done) return;
             done = true;
             clearTimeout(guardTimer);
-            if (currentAudioRef.current === audio) {
-              currentAudioRef.current = null;
+            if (activePlayTokenRef.current === token) {
+              cleanupListeners();
+              if (currentAudioRef.current === audio) {
+                currentAudioRef.current = null;
+              }
             }
             resolve();
           };
@@ -313,6 +345,11 @@ export function useVoiceGM(defaultEnabled: boolean) {
             if (done) return;
             done = true;
             clearTimeout(guardTimer);
+            if (activePlayTokenRef.current !== token) {
+              resolve();
+              return;
+            }
+            cleanupListeners();
             if (currentAudioRef.current === audio) {
               currentAudioRef.current = null;
             }
@@ -321,19 +358,29 @@ export function useVoiceGM(defaultEnabled: boolean) {
 
           const guardTimer = setTimeout(finish, maxWaitMs);
 
-          audio.addEventListener('ended', finish, { once: true });
-          audio.addEventListener(
-            'error',
-            () => {
-              missingClipsRef.current.add(clip);
-              fallbackToSpeech();
-            },
-            { once: true }
-          );
-
-          audio.play().catch(() => {
+          audio.onended = finish;
+          audio.onerror = () => {
+            if (activePlayTokenRef.current !== token) {
+              finish();
+              return;
+            }
+            missingClipsRef.current.add(clip);
             fallbackToSpeech();
-          });
+          };
+
+          try {
+            audio.pause();
+            audio.src = `./voices/${clip}.mp3`;
+            audio.currentTime = 0;
+            const playPromise = audio.play();
+            if (playPromise) {
+              playPromise.catch(() => {
+                fallbackToSpeech();
+              });
+            }
+          } catch {
+            fallbackToSpeech();
+          }
         });
       }
 

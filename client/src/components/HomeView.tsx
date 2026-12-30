@@ -31,7 +31,7 @@ export const HomeView: React.FC<HomeViewProps> = ({
 
   const handleJoin = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!roomCode.trim() || !playerName.trim()) return;
+    if (submitting || !roomCode.trim() || !playerName.trim()) return;
     setSubmitting(true);
     await onJoinRoom(roomCode.trim().toUpperCase(), playerName.trim());
     setSubmitting(false);
@@ -39,7 +39,7 @@ export const HomeView: React.FC<HomeViewProps> = ({
 
   const handleCreate = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (hostRole === 'player' && !hostName.trim()) return;
+    if (submitting || (hostRole === 'player' && !hostName.trim())) return;
     setSubmitting(true);
     await onCreateRoom(hostRole === 'player' ? hostName.trim() : 'ディーラー', hostRole, config);
     setSubmitting(false);
@@ -47,7 +47,7 @@ export const HomeView: React.FC<HomeViewProps> = ({
 
   const handleMonitor = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!roomCode.trim()) return;
+    if (submitting || !roomCode.trim()) return;
     setSubmitting(true);
     await onJoinMonitor(roomCode.trim().toUpperCase());
     setSubmitting(false);
