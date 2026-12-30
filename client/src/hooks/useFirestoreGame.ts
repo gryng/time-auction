@@ -186,14 +186,27 @@ export function useFirestoreGame(onSoundCue: (cue: SoundCue) => void) {
   }, []);
 
   const syncPrivateDoc = useCallback(
-    (roomCode: string, targetUid: string, payload: Omit<FirestorePrivateDoc, 'uid' | 'updatedAt'>) => {
+    (
+      roomCode: string,
+      targetUid: string,
+      payload: Omit<FirestorePrivateDoc, 'uid' | 'updatedAt'>,
+      attempt = 0
+    ): Promise<void> => {
       const privRef = doc(db, ROOMS_COLLECTION, roomCode, 'private', targetUid);
       const docData: FirestorePrivateDoc = stripUndefined({
         uid: targetUid,
         ...payload,
         updatedAt: Date.now(),
       });
-      return setDoc(privRef, docData).catch(() => {});
+      return setDoc(privRef, docData).catch(() => {
+        if (attempt < 3 && !manualLeaveRef.current) {
+          return new Promise<void>((resolve) => {
+            setTimeout(() => {
+              syncPrivateDoc(roomCode, targetUid, payload, attempt + 1).then(resolve);
+            }, 350 * (attempt + 1));
+          });
+        }
+      });
     },
     []
   );
@@ -275,19 +288,21 @@ export function useFirestoreGame(onSoundCue: (cue: SoundCue) => void) {
 
             pushRoomStateToFirestore(state).catch(() => {});
 
-            // Sync personal states only for players whose private state actually changed
+            // Sync personal states only for already-registered players whose private state actually changed.
+            // Players currently inside gm.joinRoom() are synced right after joinRoom returns with their token.
             for (const { playerId, socketId: playerUid } of gm.getRoomPlayerSockets(code)) {
               if (playerUid === HOST_LOCAL_ID) continue;
+              const meta = playerTokensRef.current.get(playerUid);
+              if (!meta) continue;
               const p = gm.getPersonalState(code, playerId);
               if (!p) continue;
               const privJson = JSON.stringify(p);
               if (lastPrivateJsonRef.current.get(playerUid) === privJson) continue;
               lastPrivateJsonRef.current.set(playerUid, privJson);
 
-              const meta = playerTokensRef.current.get(playerUid);
               syncPrivateDoc(code, playerUid, {
                 playerId,
-                token: meta?.token ?? null,
+                token: meta.token,
                 personal: p,
                 joinError: null,
                 kicked: false,
@@ -527,10 +542,16 @@ export function useFirestoreGame(onSoundCue: (cue: SoundCue) => void) {
         const joinSubmittedAt = Date.now();
         return await new Promise<boolean>((resolve) => {
           let settled = false;
+          let joinPollInterval: ReturnType<typeof setInterval> | null = null;
+
           const finish = (ok: boolean, errMsg?: string) => {
             if (settled) return;
             settled = true;
             clearTimeout(timeoutId);
+            if (joinPollInterval) {
+              clearInterval(joinPollInterval);
+              joinPollInterval = null;
+            }
             if (!ok) {
               cleanupSubscriptions();
               if (isAutoReconnect) {
@@ -556,61 +577,80 @@ export function useFirestoreGame(onSoundCue: (cue: SoundCue) => void) {
             );
           }, 12000);
 
+          const handlePrivateData = (data: FirestorePrivateDoc) => {
+            if (data.kicked) {
+              manualLeaveRef.current = true;
+              saveGuestSession(null);
+              cleanupSubscriptions();
+              sessionRef.current = null;
+              setSession(null);
+              setRoomState(null);
+              setPersonal(null);
+              setReconnecting(false);
+              setError('ホストによりルームから退出させられました。');
+              if (!settled) {
+                settled = true;
+                clearTimeout(timeoutId);
+                if (joinPollInterval) {
+                  clearInterval(joinPollInterval);
+                  joinPollInterval = null;
+                }
+                resolve(false);
+              }
+              return;
+            }
+
+            // Ignore stale error docs from before this join attempt
+            if (data.joinError && data.updatedAt >= joinSubmittedAt - 1000) {
+              finish(false, data.joinError);
+              return;
+            }
+
+            if (data.playerId) {
+              const nextSession: SessionInfo = {
+                roomCode,
+                role: 'player',
+                playerId: data.playerId,
+                playerName: playerName.trim(),
+                token: data.token ?? existingToken ?? '',
+                isHost: false,
+              };
+              sessionRef.current = nextSession;
+              setSession(nextSession);
+              saveGuestSession(nextSession);
+
+              if (data.personal) {
+                setPersonal(data.personal);
+              }
+              finish(true);
+            }
+          };
+
           const privRef = doc(db, ROOMS_COLLECTION, roomCode, 'private', uid);
           unsubPrivateRef.current = onSnapshot(
             privRef,
             (privSnap) => {
               if (manualLeaveRef.current || !privSnap.exists()) return;
-              const data = privSnap.data() as FirestorePrivateDoc;
-
-              if (data.kicked) {
-                manualLeaveRef.current = true;
-                saveGuestSession(null);
-                cleanupSubscriptions();
-                sessionRef.current = null;
-                setSession(null);
-                setRoomState(null);
-                setPersonal(null);
-                setReconnecting(false);
-                setError('ホストによりルームから退出させられました。');
-                if (!settled) {
-                  settled = true;
-                  clearTimeout(timeoutId);
-                  resolve(false);
-                }
-                return;
-              }
-
-              // Ignore stale error docs from before this join attempt
-              if (data.joinError && data.updatedAt >= joinSubmittedAt - 1000) {
-                finish(false, data.joinError);
-                return;
-              }
-
-              if (data.playerId && data.token) {
-                const nextSession: SessionInfo = {
-                  roomCode,
-                  role: 'player',
-                  playerId: data.playerId,
-                  playerName: playerName.trim(),
-                  token: data.token,
-                  isHost: false,
-                };
-                sessionRef.current = nextSession;
-                setSession(nextSession);
-                saveGuestSession(nextSession);
-
-                if (data.personal) {
-                  setPersonal(data.personal);
-                }
-                finish(true);
-              }
+              handlePrivateData(privSnap.data() as FirestorePrivateDoc);
             },
             (err) => {
               if (manualLeaveRef.current) return;
               finish(false, formatFirestoreError(err, 'プレイヤー情報の同期に失敗しました。'));
             }
           );
+
+          // Fallback poll during join handshake in case mobile onSnapshot misses initial doc creation
+          joinPollInterval = setInterval(async () => {
+            if (settled || manualLeaveRef.current) return;
+            try {
+              const snap = await getDocFromServer(privRef).catch(() => getDoc(privRef));
+              if (!settled && !manualLeaveRef.current && snap.exists()) {
+                handlePrivateData(snap.data() as FirestorePrivateDoc);
+              }
+            } catch {
+              // ignore transient errors while polling
+            }
+          }, 1800);
 
           const actionsRef = collection(db, ROOMS_COLLECTION, roomCode, 'actions');
           const actionPayload: FirestoreActionDoc = {
