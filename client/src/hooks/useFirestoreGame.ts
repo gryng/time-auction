@@ -5,6 +5,7 @@ import {
   deleteDoc,
   doc,
   getDoc,
+  getDocFromServer,
   onSnapshot,
   setDoc,
   Unsubscribe,
@@ -212,9 +213,11 @@ export function useFirestoreGame(onSoundCue: (cue: SoundCue) => void) {
         const roomCode = await allocateUniqueRoomCode();
         const roomRef = doc(db, ROOMS_COLLECTION, roomCode);
 
+        let hostRetryTimer: ReturnType<typeof setTimeout> | null = null;
         const pushRoomStateToFirestore = (
           state: PublicRoomState,
-          force = false
+          force = false,
+          attempt = 0
         ): Promise<void> => {
           const fingerprint = JSON.stringify({
             ...state,
@@ -233,7 +236,24 @@ export function useFirestoreGame(onSoundCue: (cue: SoundCue) => void) {
             soundCue: latestSoundCueRef.current,
             updatedAt: Date.now(),
           });
-          return setDoc(roomRef, payload);
+          return setDoc(roomRef, payload).catch((err) => {
+            // Clear fingerprint so subsequent updates or retries are not suppressed
+            if (lastPublicJsonRef.current === fingerprint) {
+              lastPublicJsonRef.current = '';
+            }
+            if (attempt < 5 && gmRef.current === gm && !manualLeaveRef.current) {
+              if (hostRetryTimer) clearTimeout(hostRetryTimer);
+              hostRetryTimer = setTimeout(() => {
+                hostRetryTimer = null;
+                if (gmRef.current !== gm || manualLeaveRef.current) return;
+                const latest = gm.getPublicState(roomCode);
+                if (latest) {
+                  pushRoomStateToFirestore(latest, true, attempt + 1).catch(() => {});
+                }
+              }, 350 * (attempt + 1));
+            }
+            throw err;
+          });
         };
 
         let isInitialized = false;
@@ -629,6 +649,98 @@ export function useFirestoreGame(onSoundCue: (cue: SoundCue) => void) {
     setReconnecting(true);
     connectAsGuest(saved.roomCode, saved.role, saved.playerName, saved.token, true);
   }, [connectAsGuest]);
+
+  // Guest watchdog: if a device stays in COUNTDOWN past countdownEndAt (e.g. mobile snapshot hiccup),
+  // actively pull the latest room document from Firestore server so it transitions to BIDDING immediately.
+  useEffect(() => {
+    const cur = sessionRef.current;
+    if (!cur || cur.isHost || !roomState) return;
+    if (roomState.phase !== 'COUNTDOWN' || roomState.countdownEndAt === null) return;
+
+    let cancelled = false;
+    let pollInterval: ReturnType<typeof setInterval> | null = null;
+
+    const pullLatestFromServer = async () => {
+      if (cancelled || manualLeaveRef.current) return;
+      try {
+        const roomRef = doc(db, ROOMS_COLLECTION, cur.roomCode);
+        const snap = await getDocFromServer(roomRef).catch(() => getDoc(roomRef));
+        if (cancelled || !snap.exists()) return;
+        const data = snap.data() as Partial<FirestoreRoomDoc>;
+        if (!data?.state) return;
+        if (data.state.phase !== 'COUNTDOWN') {
+          setClockOffsetMs(data.state.serverNow - Date.now());
+          setRoomState(data.state);
+          if (data.soundCue && data.soundCue.id > lastPlayedSoundIdRef.current) {
+            lastPlayedSoundIdRef.current = data.soundCue.id;
+            onSoundCueRef.current(data.soundCue.cue);
+          }
+          if (pollInterval) {
+            clearInterval(pollInterval);
+            pollInterval = null;
+          }
+        }
+      } catch {
+        // ignore transient network errors; next poll will retry
+      }
+    };
+
+    const serverNow = Date.now() + clockOffsetMs;
+    const waitMs = Math.max(300, roomState.countdownEndAt - serverNow + 700);
+    const startTimer = setTimeout(() => {
+      pullLatestFromServer();
+      pollInterval = setInterval(pullLatestFromServer, 1100);
+    }, waitMs);
+
+    return () => {
+      cancelled = true;
+      clearTimeout(startTimer);
+      if (pollInterval) clearInterval(pollInterval);
+    };
+  }, [session?.roomCode, session?.isHost, roomState?.phase, roomState?.countdownEndAt, clockOffsetMs]);
+
+  // Guest visibility/online catch-up: pull latest server state whenever the tab returns to foreground
+  useEffect(() => {
+    const syncNow = async () => {
+      if (document.visibilityState !== 'visible') return;
+      const cur = sessionRef.current;
+      if (!cur || cur.isHost || manualLeaveRef.current) return;
+      try {
+        const roomRef = doc(db, ROOMS_COLLECTION, cur.roomCode);
+        const snap = await getDocFromServer(roomRef).catch(() => getDoc(roomRef));
+        if (!snap.exists()) return;
+        const data = snap.data() as Partial<FirestoreRoomDoc>;
+        if (data?.state) {
+          setClockOffsetMs(data.state.serverNow - Date.now());
+          setRoomState(data.state);
+          if (data.soundCue && data.soundCue.id > lastPlayedSoundIdRef.current) {
+            lastPlayedSoundIdRef.current = data.soundCue.id;
+            onSoundCueRef.current(data.soundCue.cue);
+          }
+        }
+        const uid = uidRef.current;
+        if (cur.role === 'player' && uid) {
+          const privRef = doc(db, ROOMS_COLLECTION, cur.roomCode, 'private', uid);
+          const privSnap = await getDocFromServer(privRef).catch(() => getDoc(privRef));
+          if (privSnap.exists()) {
+            const pData = privSnap.data() as FirestorePrivateDoc;
+            if (pData.personal) {
+              setPersonal(pData.personal);
+            }
+          }
+        }
+      } catch {
+        // ignore
+      }
+    };
+
+    document.addEventListener('visibilitychange', syncNow);
+    window.addEventListener('online', syncNow);
+    return () => {
+      document.removeEventListener('visibilitychange', syncNow);
+      window.removeEventListener('online', syncNow);
+    };
+  }, []);
 
   const retryReconnectNow = useCallback(() => {
     const cur = sessionRef.current;

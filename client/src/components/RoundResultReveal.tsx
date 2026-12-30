@@ -133,7 +133,7 @@ export const RoundResultReveal: React.FC<RoundResultRevealProps> = ({
 
       await Promise.all([
         waitMs(1150),
-        Promise.resolve(onSpeak?.('Finish.', { lang: 'en-US', maxWaitMs: 2000 })),
+        Promise.resolve(onSpeak?.('Finish.', { clip: 'finish', lang: 'en-US', maxWaitMs: 2200 })),
       ]);
       if (cancelled) return;
 
@@ -157,8 +157,9 @@ export const RoundResultReveal: React.FC<RoundResultRevealProps> = ({
           const isAsciiName = /^[\x20-\x7E]+$/.test(result.winnerName);
           await Promise.resolve(
             onSpeak?.('Winner.', {
+              clip: 'winner',
               lang: 'en-US',
-              maxWaitMs: 1800,
+              maxWaitMs: 2000,
             })
           );
           if (cancelled) return;
@@ -174,13 +175,18 @@ export const RoundResultReveal: React.FC<RoundResultRevealProps> = ({
           );
         } else if (result.outcome === 'TIE') {
           await Promise.resolve(
-            onSpeak?.('A tie. No victory badge awarded.', { lang: 'en-US', maxWaitMs: 3200 })
+            onSpeak?.('A tie. No victory badge awarded.', {
+              clip: 'tie',
+              lang: 'en-US',
+              maxWaitMs: 3600,
+            })
           );
         } else {
           await Promise.resolve(
             onSpeak?.('No bids.', {
+              clip: 'no_bids',
               lang: 'en-US',
-              maxWaitMs: 2000,
+              maxWaitMs: 2200,
             })
           );
         }

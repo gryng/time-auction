@@ -65,27 +65,44 @@ export const App: React.FC = () => {
     lastAnnouncedKeyRef.current = key;
 
     if (st.phase === 'READY') {
-      const bonusPhrase =
-        st.config.dokiDokiMode && st.currentRoundBadges === 3
-          ? ' Triple badge jackpot round.'
-          : st.config.dokiDokiMode && st.currentRoundBadges === 2
-            ? ' Double badge round.'
-            : '';
+      const isDouble = st.config.dokiDokiMode && st.currentRoundBadges === 2;
+      const isTriple = st.config.dokiDokiMode && st.currentRoundBadges === 3;
+      const bonusPhrase = isTriple
+        ? ' Triple badge jackpot round.'
+        : isDouble
+          ? ' Double badge round.'
+          : '';
 
       if (st.currentRound === 1) {
-        voiceGM.speak('Welcome to Time Auction. Round one. Stand by.', { maxWaitMs: 4500 });
+        voiceGM.speak('Welcome to Time Auction. Round one. Stand by.', {
+          clip: 'welcome_round1',
+          maxWaitMs: 5000,
+        });
       } else if (st.currentRound === st.config.totalRounds) {
         voiceGM.speak(`Final round. Round ${st.currentRound}.${bonusPhrase} Stand by.`, {
-          maxWaitMs: 4500,
+          clip: isTriple
+            ? 'final_round_triple'
+            : isDouble
+              ? 'final_round_double'
+              : 'final_round',
+          maxWaitMs: 5000,
         });
       } else {
-        voiceGM.speak(`Round ${st.currentRound}.${bonusPhrase} Stand by.`, { maxWaitMs: 4000 });
+        voiceGM.speak(`Round ${st.currentRound}.${bonusPhrase} Stand by.`, {
+          clip: isTriple ? 'round_triple' : isDouble ? 'round_double' : 'round_start',
+          maxWaitMs: 4500,
+        });
       }
     } else if (st.phase === 'BIDDING') {
-      voiceGM.speak('Auction, start.', { rate: 1.0, maxWaitMs: 2200 });
+      voiceGM.speak('Auction, start.', {
+        clip: 'auction_start',
+        rate: 1.0,
+        maxWaitMs: 2500,
+      });
     } else if (st.phase === 'GAME_OVER' && st.finalStandings) {
       voiceGM.speak('Game over. All rounds are complete. Behold the final results.', {
-        maxWaitMs: 5000,
+        clip: 'game_over',
+        maxWaitMs: 6000,
       });
     }
   }, [game.roomState?.roomCode, game.roomState?.phase, game.roomState?.currentRound, voiceGM.speak]);
@@ -232,7 +249,7 @@ export const App: React.FC = () => {
                   <label className="toggle-row">
                     <div className="toggle-text">
                       <span className="toggle-title">GM音声アナウンス</span>
-                      <span className="toggle-desc">進行・カウントダウン・落札者を読み上げ</span>
+                      <span className="toggle-desc">AI生成ボイスで進行・カウントダウン・勝者を演出</span>
                     </div>
                     <span className="switch">
                       <input
@@ -248,7 +265,7 @@ export const App: React.FC = () => {
                     <>
                       {voiceGM.enVoices.length > 0 && (
                         <label className="field" style={{ gap: 4 }}>
-                          <span className="field-hint">GMボイス選択</span>
+                          <span className="field-hint">名前読み上げ用ボイス（補助）</span>
                           <select
                             id="select-voice-gm"
                             className="select-input"
@@ -269,7 +286,10 @@ export const App: React.FC = () => {
                         id="btn-test-voice-gm"
                         className="btn btn-secondary btn-sm btn-full"
                         onClick={() =>
-                          voiceGM.speak('Welcome to Time Auction. Five, four, three, two, one. Finish.')
+                          voiceGM.speak(
+                            'Welcome to Time Auction. Five, four, three, two, one. Finish.',
+                            { clip: 'test_voice', maxWaitMs: 6500 }
+                          )
                         }
                       >
                         GM音声をテスト再生

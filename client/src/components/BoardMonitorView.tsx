@@ -1,7 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { PublicRoomState } from '../../../shared/types';
 import { SoundCue } from '../hooks/useSound';
-import { ENGLISH_COUNTDOWN, SpeakOptions } from '../hooks/useVoiceGM';
+import { ENGLISH_COUNTDOWN, getCountdownClip, SpeakOptions } from '../hooks/useVoiceGM';
 import { formatMs } from '../utils/format';
 import { RoundResultReveal } from './RoundResultReveal';
 
@@ -40,7 +40,12 @@ export const BoardMonitorView: React.FC<BoardMonitorViewProps> = ({
           lastCountdownSecRef.current = secCeil;
           onPlaySound('countdown_tick');
           const word = ENGLISH_COUNTDOWN[secCeil] ?? String(secCeil);
-          onSpeak?.(word, { lang: 'en-US', rate: 1.04, maxWaitMs: 950 });
+          onSpeak?.(word, {
+            clip: getCountdownClip(secCeil),
+            lang: 'en-US',
+            rate: 1.04,
+            maxWaitMs: 950,
+          });
         }
         rafId = requestAnimationFrame(update);
       } else if (roomState.phase === 'BIDDING' && roomState.biddingStartedAt !== null) {
