@@ -458,6 +458,7 @@ export const App: React.FC = () => {
         <ResultsView
           roomState={game.roomState}
           isHost={isHost}
+          isMonitor={isMonitor}
           onResetToLobby={game.resetToLobby}
         />
       ) : isMonitor ? (

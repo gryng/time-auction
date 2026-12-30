@@ -3211,3 +3211,604 @@ select {
       0 0 18px rgba(245, 210, 135, 0.45);
   }
 }
+
+
+/* ==========================================================================
+   Grand Finale Photo-Booth Backdrop Stage (GM / Monitor Commemorative Screen)
+   ========================================================================== */
+
+.finale-stage {
+  position: relative;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 20px;
+  padding: 36px 26px 30px;
+  border-radius: 20px;
+  border: 1.5px solid rgba(228, 197, 142, 0.45);
+  background:
+    radial-gradient(ellipse 80% 52% at 50% 0%, rgba(228, 197, 142, 0.22), transparent 65%),
+    radial-gradient(ellipse 65% 45% at 50% 100%, rgba(168, 36, 46, 0.22), transparent 70%),
+    linear-gradient(180deg, #12110e 0%, #09090b 52%, #110b0c 100%);
+  box-shadow:
+    0 24px 60px rgba(0, 0, 0, 0.72),
+    inset 0 0 0 1px rgba(255, 240, 200, 0.08),
+    inset 0 0 64px rgba(228, 197, 142, 0.07);
+}
+
+.finale-stage--monitor {
+  padding: clamp(32px, 4.5vw, 54px) clamp(24px, 4vw, 48px) 34px;
+  gap: 24px;
+}
+
+.finale-stage--fullscreen {
+  position: fixed;
+  inset: 0;
+  z-index: 900;
+  width: 100vw;
+  min-height: 100dvh;
+  max-height: 100dvh;
+  border-radius: 0;
+  border: none;
+  padding: clamp(24px, 4vh, 48px) clamp(24px, 4vw, 64px);
+  overflow-y: auto;
+  justify-content: center;
+  gap: clamp(16px, 2.5vh, 28px);
+}
+
+/* Ornate double-brass studio corner brackets */
+.finale-corner {
+  position: absolute;
+  width: 44px;
+  height: 44px;
+  pointer-events: none;
+  z-index: 2;
+}
+
+.finale-corner::before,
+.finale-corner::after {
+  content: '';
+  position: absolute;
+  border-color: rgba(228, 197, 142, 0.65);
+  border-style: solid;
+}
+
+.finale-corner--tl {
+  top: 14px;
+  left: 14px;
+}
+.finale-corner--tl::before {
+  inset: 0;
+  border-width: 2px 0 0 2px;
+}
+.finale-corner--tl::after {
+  inset: 6px;
+  border-width: 1px 0 0 1px;
+  opacity: 0.55;
+}
+
+.finale-corner--tr {
+  top: 14px;
+  right: 14px;
+}
+.finale-corner--tr::before {
+  inset: 0;
+  border-width: 2px 2px 0 0;
+}
+.finale-corner--tr::after {
+  inset: 6px;
+  border-width: 1px 1px 0 0;
+  opacity: 0.55;
+}
+
+.finale-corner--bl {
+  bottom: 14px;
+  left: 14px;
+}
+.finale-corner--bl::before {
+  inset: 0;
+  border-width: 0 0 2px 2px;
+}
+.finale-corner--bl::after {
+  inset: 6px;
+  border-width: 0 0 1px 1px;
+  opacity: 0.55;
+}
+
+.finale-corner--br {
+  bottom: 14px;
+  right: 14px;
+}
+.finale-corner--br::before {
+  inset: 0;
+  border-width: 0 2px 2px 0;
+}
+.finale-corner--br::after {
+  inset: 6px;
+  border-width: 0 1px 1px 0;
+  opacity: 0.55;
+}
+
+/* Theatrical rotating spotlight behind champion */
+.finale-spotlight {
+  position: absolute;
+  top: -18%;
+  left: 50%;
+  width: min(760px, 110vw);
+  height: 520px;
+  transform: translateX(-50%);
+  background: conic-gradient(
+    from 180deg at 50% 0%,
+    transparent 0deg,
+    rgba(228, 197, 142, 0.14) 22deg,
+    transparent 45deg,
+    rgba(245, 210, 135, 0.1) 66deg,
+    transparent 90deg
+  );
+  filter: blur(18px);
+  pointer-events: none;
+  z-index: 0;
+  animation: finaleSpotlightSway 9s ease-in-out infinite alternate;
+}
+
+@keyframes finaleSpotlightSway {
+  0% {
+    transform: translateX(-53%) rotate(-3deg);
+    opacity: 0.85;
+  }
+  100% {
+    transform: translateX(-47%) rotate(3deg);
+    opacity: 1;
+  }
+}
+
+/* Floating golden dust embers */
+.finale-embers {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: 0;
+  overflow: hidden;
+}
+
+.finale-ember {
+  position: absolute;
+  bottom: -10px;
+  border-radius: 50%;
+  background: radial-gradient(circle, #fff3cc 0%, #e4c58e 55%, transparent 100%);
+  box-shadow: 0 0 10px rgba(228, 197, 142, 0.75);
+  opacity: 0;
+  animation: finaleEmberRise linear infinite;
+}
+
+@keyframes finaleEmberRise {
+  0% {
+    transform: translateY(0) translateX(0) scale(0.7);
+    opacity: 0;
+  }
+  18% {
+    opacity: 0.75;
+  }
+  80% {
+    opacity: 0.45;
+  }
+  100% {
+    transform: translateY(-480px) translateX(22px) scale(1.1);
+    opacity: 0;
+  }
+}
+
+/* Studio Match Header Stamp */
+.finale-header {
+  position: relative;
+  z-index: 1;
+  text-align: center;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+}
+
+.finale-brand {
+  font-family: var(--font-display);
+  font-size: clamp(0.78rem, 1.5vw, 0.98rem);
+  font-weight: 700;
+  letter-spacing: 0.34em;
+  color: var(--brass-bright);
+  text-shadow: 0 0 16px rgba(228, 197, 142, 0.4);
+}
+
+.finale-meta {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  font-size: clamp(0.7rem, 1.2vw, 0.84rem);
+  letter-spacing: 0.14em;
+  color: var(--ink-secondary);
+}
+
+.finale-meta-dot {
+  color: var(--brass);
+  font-size: 0.65em;
+}
+
+.finale-meta-doki {
+  color: #f5d287;
+  font-weight: 700;
+}
+
+/* Grand Champion Hero Banner */
+.finale-champion {
+  position: relative;
+  z-index: 1;
+  text-align: center;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+}
+
+.finale-crown {
+  font-size: clamp(2.1rem, 4.5vw, 3.2rem);
+  line-height: 1;
+  color: #ffe8a3;
+  text-shadow:
+    0 0 20px rgba(245, 210, 135, 0.85),
+    0 0 42px rgba(206, 169, 108, 0.45);
+  animation: finaleCrownFloat 3.2s ease-in-out infinite;
+}
+
+@keyframes finaleCrownFloat {
+  0%,
+  100% {
+    transform: translateY(0);
+  }
+  50% {
+    transform: translateY(-5px);
+  }
+}
+
+.finale-champion-eyebrow {
+  font-family: var(--font-display);
+  font-size: clamp(0.75rem, 1.4vw, 0.92rem);
+  font-weight: 700;
+  letter-spacing: 0.38em;
+  color: var(--brass);
+}
+
+.finale-champion-name {
+  font-family: var(--font-display);
+  font-size: clamp(2.3rem, 6.2vw, 4.6rem);
+  font-weight: 900;
+  line-height: 1.08;
+  letter-spacing: 0.06em;
+  background: linear-gradient(180deg, #fff8e1 0%, #f0cf85 48%, #b9893e 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  filter: drop-shadow(0 6px 24px rgba(228, 197, 142, 0.38));
+  padding: 0 8px;
+}
+
+.finale-champion-stats {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-top: 4px;
+}
+
+.finale-stat-pill {
+  font-size: clamp(0.8rem, 1.4vw, 0.95rem);
+  font-weight: 700;
+  padding: 5px 14px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.06);
+  border: 1px solid rgba(228, 197, 142, 0.28);
+  color: var(--ink-primary);
+}
+
+.finale-stat-pill--gold {
+  background: linear-gradient(180deg, rgba(228, 197, 142, 0.26) 0%, rgba(164, 120, 50, 0.16) 100%);
+  border-color: rgba(245, 210, 135, 0.72);
+  color: #fff3cf;
+  box-shadow: 0 0 18px rgba(228, 197, 142, 0.22);
+}
+
+/* Luxury 3-Tier Podium */
+.finale-podium {
+  position: relative;
+  z-index: 1;
+  width: 100%;
+  max-width: 880px;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  align-items: end;
+  gap: clamp(10px, 2vw, 18px);
+  margin-top: 6px;
+}
+
+.finale-podium--count-2 {
+  max-width: 600px;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.finale-podium--count-1 {
+  max-width: 320px;
+  grid-template-columns: 1fr;
+}
+
+.finale-podium-card {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  gap: 6px;
+  padding: 18px 14px 16px;
+  border-radius: 14px;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  background: linear-gradient(180deg, rgba(28, 30, 38, 0.92) 0%, rgba(14, 15, 19, 0.96) 100%);
+  box-shadow: 0 12px 30px rgba(0, 0, 0, 0.5);
+}
+
+.finale-podium-card--first {
+  padding: 26px 16px 22px;
+  border: 1.5px solid rgba(245, 210, 135, 0.85);
+  background: linear-gradient(180deg, rgba(228, 197, 142, 0.24) 0%, rgba(44, 34, 18, 0.9) 46%, rgba(18, 15, 11, 0.98) 100%);
+  box-shadow:
+    0 18px 42px rgba(0, 0, 0, 0.65),
+    0 0 32px rgba(228, 197, 142, 0.22);
+}
+
+.finale-podium-card--second {
+  padding: 20px 14px 18px;
+  border-color: rgba(212, 220, 232, 0.42);
+  background: linear-gradient(180deg, rgba(190, 202, 220, 0.14) 0%, rgba(20, 22, 28, 0.95) 60%);
+}
+
+.finale-podium-card--third {
+  padding: 16px 14px 15px;
+  border-color: rgba(198, 134, 88, 0.42);
+  background: linear-gradient(180deg, rgba(198, 134, 88, 0.14) 0%, rgba(20, 18, 18, 0.95) 60%);
+}
+
+.finale-podium-card--eliminated {
+  border-color: rgba(223, 84, 95, 0.55);
+}
+
+.finale-podium-rank {
+  font-family: var(--font-display);
+  font-size: 0.78rem;
+  font-weight: 800;
+  letter-spacing: 0.22em;
+  color: var(--ink-secondary);
+}
+
+.finale-podium-card--first .finale-podium-rank {
+  color: #ffe8a3;
+  font-size: 0.9rem;
+}
+
+.finale-podium-card--second .finale-podium-rank {
+  color: #dce4f0;
+}
+
+.finale-podium-card--third .finale-podium-rank {
+  color: #dfa87e;
+}
+
+.finale-podium-name {
+  font-weight: 800;
+  font-size: clamp(1.05rem, 2.3vw, 1.55rem);
+  color: var(--ink-primary);
+  word-break: break-word;
+  line-height: 1.2;
+}
+
+.finale-podium-card--first .finale-podium-name {
+  font-size: clamp(1.25rem, 2.8vw, 1.9rem);
+  color: #fff8e6;
+}
+
+.finale-podium-badges {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 5px;
+  margin-top: 2px;
+}
+
+.finale-podium-badge-num {
+  font-size: clamp(1.45rem, 3vw, 2.2rem);
+  font-weight: 800;
+  color: var(--brass-bright);
+  line-height: 1;
+}
+
+.finale-podium-badge-unit {
+  font-size: 0.68rem;
+  letter-spacing: 0.14em;
+  color: var(--ink-muted);
+}
+
+.finale-podium-time {
+  font-size: 0.76rem;
+  color: var(--ink-secondary);
+}
+
+.finale-elim-stamp {
+  margin-top: 4px;
+  font-family: var(--font-mono);
+  font-size: 0.68rem;
+  font-weight: 800;
+  letter-spacing: 0.12em;
+  padding: 2px 8px;
+  border-radius: 4px;
+  border: 1px solid rgba(223, 84, 95, 0.7);
+  background: rgba(168, 36, 46, 0.25);
+  color: #ff9ba3;
+}
+
+/* Remaining Cast Strip (4th place & below) */
+.finale-cast-strip {
+  position: relative;
+  z-index: 1;
+  width: 100%;
+  max-width: 880px;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px;
+}
+
+.finale-cast-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 7px 14px;
+  border-radius: 999px;
+  background: rgba(20, 22, 28, 0.85);
+  border: 1px solid rgba(218, 192, 146, 0.2);
+  font-size: 0.88rem;
+}
+
+.finale-cast-chip--eliminated {
+  border-color: rgba(223, 84, 95, 0.55);
+  background: rgba(168, 36, 46, 0.18);
+}
+
+.finale-cast-rank {
+  font-size: 0.76rem;
+  color: var(--ink-muted);
+}
+
+.finale-cast-name {
+  font-weight: 700;
+  color: var(--ink-primary);
+}
+
+.finale-cast-score {
+  font-size: 0.82rem;
+  font-weight: 700;
+  color: var(--brass-bright);
+}
+
+.finale-cast-elim {
+  font-size: 0.72rem;
+  font-weight: 700;
+  color: #ff8e97;
+}
+
+/* Special Party Awards Row */
+.finale-awards {
+  position: relative;
+  z-index: 1;
+  width: 100%;
+  max-width: 880px;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+  gap: 10px;
+}
+
+.finale-award-card {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 12px 14px;
+  border-radius: 12px;
+  background: rgba(16, 17, 22, 0.86);
+  border: 1px solid rgba(228, 197, 142, 0.22);
+  text-align: left;
+}
+
+.finale-award-top {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.finale-award-icon {
+  font-size: 0.95rem;
+}
+
+.finale-award-label {
+  font-size: 0.78rem;
+  font-weight: 700;
+  color: var(--brass-bright);
+}
+
+.finale-award-en {
+  margin-left: auto;
+  font-family: var(--font-mono);
+  font-size: 0.62rem;
+  letter-spacing: 0.12em;
+  color: var(--ink-muted);
+}
+
+.finale-award-winner {
+  font-size: 1.05rem;
+  font-weight: 800;
+  color: var(--ink-primary);
+}
+
+.finale-award-detail {
+  font-size: 0.74rem;
+  color: var(--ink-secondary);
+}
+
+/* Toolbar & Discreet Photo-Mode Exit */
+.finale-toolbar {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 10px;
+  margin-top: 4px;
+}
+
+.finale-photo-exit {
+  position: fixed;
+  right: 18px;
+  bottom: 18px;
+  z-index: 910;
+  padding: 7px 14px;
+  border-radius: 999px;
+  border: 1px solid rgba(228, 197, 142, 0.3);
+  background: rgba(10, 10, 12, 0.55);
+  color: rgba(241, 234, 220, 0.75);
+  font-size: 0.76rem;
+  cursor: pointer;
+  opacity: 0.4;
+  transition: opacity 0.2s ease, background 0.2s ease;
+}
+
+.finale-photo-exit:hover,
+.finale-photo-exit:focus-visible {
+  opacity: 1;
+  background: rgba(20, 20, 26, 0.9);
+}
+
+@media (max-width: 600px) {
+  .finale-stage {
+    padding: 28px 16px 24px;
+    gap: 16px;
+  }
+
+  .finale-podium {
+    gap: 8px;
+  }
+
+  .finale-podium-card {
+    padding: 14px 8px 12px;
+  }
+
+  .finale-podium-card--first {
+    padding: 20px 10px 16px;
+  }
+}
